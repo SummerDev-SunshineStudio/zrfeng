@@ -344,6 +344,77 @@ const NOTIF_MAX_KEEP = 100;
 const REPLY_MAX = 1000;
 const REPLY_MIN = 1;
 
+/**
+ * 公告推送：把「我的消息」通知写进目标用户的收件箱。
+ *
+ *   targets 非空 → 只推给这些用户（不必查全表，直接按用户名写）
+ *   regions 非空 → 需要扫一遍账户，找出地区匹配的（上限 200 个账户）
+ *   都没给       → 返回 0，不推（全站广播代价太大）
+ *
+ * 推送失败不影响公告本身发布 —— 调用方已用 try 包住。
+ */
+async function notifyNoticeAudience(env, info) {
+  const title = String(info.title || '');
+  const body = String(info.body || '');
+  const targets = Array.isArray(info.targets) ? info.targets : [];
+  const regions = Array.isArray(info.regions) ? info.regions : [];
+
+  // 收件人集合（用户名小写去重）
+  const who = new Set();
+
+  if (targets.length) {
+    for (const t of targets) {
+      const n = String(t || '').trim().toLowerCase();
+      if (n) who.add(n);
+    }
+  } else if (regions.length) {
+    // 按地区：只能扫账户表
+    let keys = [];
+    try {
+      const r = await env.USERS.list({ prefix: 'user:', limit: 200 });
+      keys = (r && r.keys) || [];
+    } catch {
+      return 0;
+    }
+    const want = new Set(regions.map((x) => String(x || '').toUpperCase()));
+    for (const k of keys) {
+      let u = null;
+      try { u = await env.USERS.get(k.name, 'json'); } catch { u = null; }
+      if (!u || !u.username) continue;
+      // 地区判定顺序与公告可见性保持一致：账户偏好 → IP 注册国家
+      let reg = '';
+      try {
+        const pref = await getPref(env, u.username);
+        if (pref && langOfRegion(pref.region)) reg = String(pref.region).toUpperCase();
+      } catch { /* 读不到偏好就看注册地 */ }
+      if (!reg && u.regCountry) reg = String(u.regCountry).toUpperCase();
+      if (!reg) continue;
+      if (want.has(reg) || (want.has('OTHER') && !SITE_REGIONS.some((r) => r.id === reg && r.id !== 'OTHER'))) {
+        who.add(String(u.username).toLowerCase());
+      }
+    }
+  } else {
+    // 没有任何定向：不推送
+    return 0;
+  }
+
+  let count = 0;
+  const text = '【公告】' + title + (body ? '：' + body.slice(0, 100) : '');
+  for (const username of who) {
+    try {
+      await pushNotification(env, notifOwner(username, null), {
+        kind: 'notice',
+        title: title,
+        text: text,
+      });
+      count++;
+    } catch {
+      /* 单个人写失败不影响其他人 */
+    }
+  }
+  return count;
+}
+
 /* ---------------- 同 IP 注册策略 ---------------- */
 
 /** 读取当前策略：blockSameIp = 关闭同 IP 重复注册 */
@@ -2857,6 +2928,9 @@ async function postNotice(env, rec) {
   // 是否在首页露脸（默认显示，显式传 false 才隐藏）
   if (rec.showOnHome === false) out.showOnHome = false;
 
+  // 是否给用户推送「我的消息」通知（默认不推，显式传 true 才推）
+  if (rec.notifyUsers === true) out.notifyUsers = true;
+
   // 定向发送：只在指定用户 / 地区可见。
   //   targets: 用户名数组（逐个选的人）
   //   regions: 地区代码数组（CN / HK / MO / TW / US / OTHER）
@@ -3441,6 +3515,8 @@ async function handleAdminNoticePost(env, request) {
   const showOnHome = body.showOnHome !== false;
   const targets = Array.isArray(body.targets) ? body.targets : [];
   const regions = Array.isArray(body.regions) ? body.regions : [];
+  // 是否同时推一条「我的消息」给相关用户（默认不推）
+  const notifyUsers = body.notifyUsers === true;
 
   const id = await postNotice(env, {
     at: Date.now(),
@@ -3453,13 +3529,31 @@ async function handleAdminNoticePost(env, request) {
     showOnHome,
     targets,
     regions,
+    notifyUsers,
   });
+
+  // 给应该收到的人推「我的消息」通知。
+  //   定向到具体用户 → 只推给这些人
+  //   定向到地区     → 推给该地区所有账户
+  //   都没定向       → 不推（否则要给全站每人写一条 KV，代价大且没意义）
+  let notified = 0;
+  if (notifyUsers) {
+    try {
+      notified = await notifyNoticeAudience(env, { title, body: text, targets, regions });
+    } catch {
+      notified = 0;
+    }
+  }
+
   return json({
     ok: true,
-    message: '公告已发布',
+    message: '公告已发布' + (notifyUsers
+      ? (notified ? '，已通知 ' + notified + ' 人' : '，但没有可通知的对象')
+      : ''),
     id,
     translated: !!titleEn,
     showOnHome,
+    notified,
     targeted: targets.length > 0 || regions.length > 0,
   });
 }

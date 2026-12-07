@@ -314,6 +314,13 @@
       <div class="hint" id="adAudHint" style="font-size:11px"></div>
     </div>
     <div class="fld">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input id="adNotify" type="checkbox" style="width:auto;margin:0">
+        <span>Also send as an "inbox" notification</span>
+      </label>
+      <div class="hint" style="font-size:11px;margin-top:4px">When checked, the users selected above receive this notice in Notices → My messages. Only applies to "Specific users" and "By region".</div>
+    </div>
+    <div class="fld">
       <label for="adTitle">Title</label>
       <input id="adTitle" type="text" maxlength="80" placeholder="e.g. The site is back up">
     </div>
@@ -784,6 +791,7 @@
           body: JSON.stringify({
             title: title, body: body,
             showOnHome: showOnHome,
+            notifyUsers: !!(el('adNotify') && el('adNotify').checked),
             targets: targets, regions: regions
           }),
         })

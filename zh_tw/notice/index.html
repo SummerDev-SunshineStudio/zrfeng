@@ -315,6 +315,13 @@
       <div class="hint" id="adAudHint" style="font-size:11px"></div>
     </div>
     <div class="fld">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input id="adNotify" type="checkbox" style="width:auto;margin:0">
+        <span>同時發送「我的消息」通知</span>
+      </label>
+      <div class="hint" style="font-size:11px;margin-top:4px">勾選後，上面選中的人會在通知板塊的「我的消息」裡收到這條公告。僅對「指定用戶」和「按地區」有效。</div>
+    </div>
+    <div class="fld">
       <label for="adTitle">標題</label>
       <input id="adTitle" type="text" maxlength="80" placeholder="例如：站點已恢復訪問">
     </div>
@@ -782,6 +789,7 @@
           body: JSON.stringify({
             title: title, body: body,
             showOnHome: showOnHome,
+            notifyUsers: !!(el('adNotify') && el('adNotify').checked),
             targets: targets, regions: regions
           }),
         })
