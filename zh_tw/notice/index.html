@@ -294,6 +294,27 @@
   <div class="card" id="adminCard" style="display:none">
     <h2><span class="bar"></span>釋出公告（管理員）</h2>
     <div class="fld">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+        <input id="adHome" type="checkbox" checked style="width:auto;margin:0">
+        <span>在首頁顯示這條公告</span>
+      </label>
+      <div class="hint" style="font-size:11px;margin-top:4px">不勾選則只在通知板塊可見</div>
+    </div>
+    <div class="fld">
+      <label>發送給</label>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin:6px 0 8px">
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px">
+          <input type="radio" name="adAud" value="all" checked style="width:auto;margin:0">所有人</label>
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px">
+          <input type="radio" name="adAud" value="user" style="width:auto;margin:0">指定用戶</label>
+        <label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:13px">
+          <input type="radio" name="adAud" value="region" style="width:auto;margin:0">按地區</label>
+      </div>
+      <input id="adUsers" type="text" placeholder="輸入用戶名，多個用逗號分隔" style="display:none">
+      <div id="adRegions" style="display:none;gap:10px;flex-wrap:wrap;margin-top:6px"></div>
+      <div class="hint" id="adAudHint" style="font-size:11px"></div>
+    </div>
+    <div class="fld">
       <label for="adTitle">標題</label>
       <input id="adTitle" type="text" maxlength="80" placeholder="例如：站點已恢復訪問">
     </div>
@@ -352,6 +373,9 @@
     for (var i = 0; i < list.length; i++) {
       var n = list[i];
       var tag = n.kind === 'maint' ? '<span class="tag maint">維護</span>' : '<span class="tag">公告</span>';
+      // 定向公告 / 首页隐藏：给管理员一个视觉标识
+      if (n.targeted) tag += '<span class="tag trial">定向</span>';
+      if (n.showOnHome === false) tag += '<span class="tag">不在首頁</span>';
       // 刪除按鈕只給管理員；id 走 data- 屬性，避免拼進 onclick 造成注入
       var del = IS_ADMIN
         ? '<button class="nt-del" type="button" data-del="' + esc(n.id) + '" ' +
@@ -685,6 +709,37 @@
 
   /* ---------------- 管理員發公告 ---------------- */
   function bindAdmin() {
+    /* ---------- 受众选择：所有人 / 指定用户 / 按地区 ---------- */
+    var REGION_LABELS = {'CN': '中國大陸','HK': '中國香港','MO': '中國澳門','TW': '中國台灣','US': '美國','OTHER': '其他地區'};
+    var rbox = el('adRegions');
+    if (rbox) {
+      var rh = '';
+      Object.keys(REGION_LABELS).forEach(function (k) {
+        rh += '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;font-size:12px">' +
+          '<input type="checkbox" value="' + k + '" style="width:auto;margin:0">' +
+          REGION_LABELS[k] + '</label>';
+      });
+      rbox.innerHTML = rh;
+    }
+
+    function currentAud() {
+      var r = document.querySelector('input[name="adAud"]:checked');
+      return r ? r.value : 'all';
+    }
+
+    function syncAud() {
+      var a = currentAud();
+      var users = el('adUsers'), regions = el('adRegions'), hint = el('adAudHint');
+      if (users) users.style.display = a === 'user' ? '' : 'none';
+      if (regions) regions.style.display = a === 'region' ? 'flex' : 'none';
+      if (hint) hint.textContent = a === 'user' ? '只有這些用戶能看到' : (a === 'region' ? '只有所選地區的用戶能看到' : '');
+    }
+
+    document.querySelectorAll('input[name="adAud"]').forEach(function (x) {
+      x.onchange = syncAud;
+    });
+    syncAud();
+
     var btn = el('adPost');
     if (btn) {
       btn.onclick = function () {
@@ -697,10 +752,38 @@
         }
         btn.disabled = true;
         if (m) { m.textContent = '正在釋出…'; m.className = 'msg-line'; }
+        var aud = currentAud();
+        var targets = [];
+        var regions = [];
+        if (aud === 'user') {
+          var uv = (el('adUsers') || {}).value || '';
+          targets = uv.split(/[,，\s]+/).map(function (x) { return x.trim(); }).filter(Boolean);
+          if (!targets.length) {
+            if (m) { m.textContent = '請至少填一個用戶名'; m.className = 'msg-line err'; }
+            btn.disabled = false;
+            return;
+          }
+        } else if (aud === 'region') {
+          document.querySelectorAll('#adRegions input[type="checkbox"]').forEach(function (x) {
+            if (x.checked) regions.push(x.value);
+          });
+          if (!regions.length) {
+            if (m) { m.textContent = '請至少選一個地區'; m.className = 'msg-line err'; }
+            btn.disabled = false;
+            return;
+          }
+        }
+        var homeEl = el('adHome');
+        var showOnHome = homeEl ? !!homeEl.checked : true;
+
         fetch('/api/admin/notices', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ title: title, body: body }),
+          body: JSON.stringify({
+            title: title, body: body,
+            showOnHome: showOnHome,
+            targets: targets, regions: regions
+          }),
         })
           .then(function (r) { return r.json(); })
           .then(function (j) {

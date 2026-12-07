@@ -206,7 +206,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:40px;lette
 // 通知板塊入口：順手把最新一條公告的標題顯示出來
 (function(){
   function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")}
-  fetch("/api/notices",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){
+  fetch("/api/notices?home=1&limit=1",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){
     var n=j&&j.notices&&j.notices[0];
     var e=document.getElementById("latestNotice");
     if(!n||!e)return;

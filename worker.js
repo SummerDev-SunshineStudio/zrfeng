@@ -2853,6 +2853,27 @@ async function postNotice(env, rec) {
     kind: rec.kind === 'maint' ? 'maint' : 'manual',
   };
   if (rec.setBy) out.setBy = String(rec.setBy);
+
+  // 是否在首页露脸（默认显示，显式传 false 才隐藏）
+  if (rec.showOnHome === false) out.showOnHome = false;
+
+  // 定向发送：只在指定用户 / 地区可见。
+  //   targets: 用户名数组（逐个选的人）
+  //   regions: 地区代码数组（CN / HK / MO / TW / US / OTHER）
+  // 两个都为空 = 发给所有人（向后兼容老公告）。
+  if (Array.isArray(rec.targets) && rec.targets.length) {
+    out.targets = rec.targets
+      .map((x) => String(x || '').trim().toLowerCase())
+      .filter(Boolean)
+      .slice(0, 200);
+  }
+  if (Array.isArray(rec.regions) && rec.regions.length) {
+    out.regions = rec.regions
+      .map((x) => String(x || '').trim().toUpperCase())
+      .filter((x) => SITE_REGIONS.some((r) => r.id === x))
+      .slice(0, 20);
+  }
+
   // 英文副本：管理员发布时由 Workers AI 自动翻译；维护公告是固定句式，直接给英文
   if (rec.titleEn) out.title_en = capText(String(rec.titleEn), NOTICE_TITLE_MAX);
   if (rec.bodyEn) out.body_en = capText(String(rec.bodyEn), NOTICE_BODY_MAX);
@@ -3129,12 +3150,55 @@ async function handleNotices(env, request) {
   const offset = Number.isFinite(rawOffset) && rawOffset > 0 ? Math.floor(rawOffset) : 0;
 
   const lang = resolveLang(request);
-  const all = await listNotices(env, NOTICE_MAX_KEEP);
-  const page = all.slice(offset, offset + limit);
+
+  // 定向公告可见性：先确定「我是谁」
+  //   · 登录用户 → 用户名（用于 targets 匹配）+ 账户地区偏好
+  //   · 未登录   → 没有用户名，只能按 IP 国家 / 无地区身份匹配
+  let viewerName = '';
+  let viewerRegion = '';
+  try {
+    const sess = await getSession(env, request);
+    if (sess) {
+      viewerName = String(sess.username || '').toLowerCase();
+      const pref = await getPref(env, sess.username);
+      if (pref && langOfRegion(pref.region)) viewerRegion = String(pref.region).toUpperCase();
+    }
+  } catch {
+    /* 读会话失败按游客处理 */
+  }
+  // 没选过地区偏好时，退回 IP 识别的国家码
+  if (!viewerRegion) {
+    const c = String((request.cf && request.cf.country) || '').toUpperCase();
+    if (c) viewerRegion = c;
+  }
+
+  const allRaw = await listNotices(env, NOTICE_MAX_KEEP);
+  // 过滤掉「不是发给我的」公告
+  const all = allRaw.filter((n) => {
+    const hasTargets = Array.isArray(n.targets) && n.targets.length;
+    const hasRegions = Array.isArray(n.regions) && n.regions.length;
+    if (!hasTargets && !hasRegions) return true;      // 面向所有人
+    // 按用户名命中
+    if (hasTargets && viewerName && n.targets.indexOf(viewerName) >= 0) return true;
+    // 按地区命中（OTHER 表示「其他」：只要不属于具体国家就算）
+    if (hasRegions && viewerRegion) {
+      if (n.regions.indexOf(viewerRegion) >= 0) return true;
+      if (n.regions.indexOf('OTHER') >= 0 && !SITE_REGIONS.some((r) => r.id === viewerRegion && r.id !== 'OTHER')) {
+        return true;
+      }
+    }
+    return false;
+  });
+
+  // 首页展示：只要 showOnHome !== false 的
+  const wantsHomeOnly = url.searchParams.get('home') === '1';
+  const visible = wantsHomeOnly ? all.filter((n) => n.showOnHome !== false) : all;
+  const page = visible.slice(offset, offset + limit);
+
   return json({
     ok: true,
-    count: all.length,
-    total: all.length,
+    count: visible.length,
+    total: visible.length,
     limit,
     offset,
     returned: page.length,
@@ -3157,6 +3221,8 @@ async function handleNotices(env, request) {
         n.body || ''
       ),
       kind: n.kind === 'maint' ? 'maint' : 'manual',
+      showOnHome: n.showOnHome !== false,
+      targeted: !!(Array.isArray(n.targets) && n.targets.length) || !!(Array.isArray(n.regions) && n.regions.length),
       translated: lang === 'en' ? !!n.title_en : lang === 'zh_hant' ? !!n.title_hant : false,
     })),
   });
@@ -3371,6 +3437,11 @@ async function handleAdminNoticePost(env, request) {
     translateToEnglish(env, text),
   ]);
 
+  // 首页可见性 + 定向发送
+  const showOnHome = body.showOnHome !== false;
+  const targets = Array.isArray(body.targets) ? body.targets : [];
+  const regions = Array.isArray(body.regions) ? body.regions : [];
+
   const id = await postNotice(env, {
     at: Date.now(),
     title,
@@ -3379,8 +3450,18 @@ async function handleAdminNoticePost(env, request) {
     bodyEn,
     kind: 'manual',
     setBy: guard.session.username,
+    showOnHome,
+    targets,
+    regions,
   });
-  return json({ ok: true, message: '公告已发布', id, translated: !!titleEn });
+  return json({
+    ok: true,
+    message: '公告已发布',
+    id,
+    translated: !!titleEn,
+    showOnHome,
+    targeted: targets.length > 0 || regions.length > 0,
+  });
 }
 
 /**
