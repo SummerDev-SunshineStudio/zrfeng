@@ -712,7 +712,7 @@
       '<h2>You are blocked</h2>' +
       '<p>Your trial has ended. Contact an admin to activate the account.</p>' +
       '<div class="bm-acts">' +
-      '<a href="' + siteUrl('/contact/') + '">Contact us</a>' +
+      '<a href="' + siteUrl('/contact/') + '">Support</a>' +
       '<button type="button" id="dsh-block-close">Close</button>' +
       '</div></div>';
     document.body.appendChild(mask);
@@ -751,7 +751,7 @@
       '<h2>' + escHtml(title) + '</h2>' +
       '<p>' + escHtml(body) + '</p>' +
       '<div class="bn-acts">' +
-      '<a href="' + siteUrl('/contact/') + '">Contact us</a>' +
+      '<a href="' + siteUrl('/contact/') + '">Support</a>' +
       '<button type="button" id="dsh-ban-out">Close</button>' +
       '</div></div>';
     document.body.appendChild(mask);
@@ -797,7 +797,7 @@
       reasonHtml +
       meta +
       '<div class="bn-acts">' +
-      '<a href="' + siteUrl('/contact/') + '">Contact us</a>' +
+      '<a href="' + siteUrl('/contact/') + '">Support</a>' +
       '<button type="button" id="dsh-ban-out">Sign out</button>' +
       '</div>' +
       '</div>';

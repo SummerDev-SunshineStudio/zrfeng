@@ -712,7 +712,7 @@
       '<h2>You are blocked</h2>' +
       '<p>账户试用期已到，请联系管理员以激活账户。</p>' +
       '<div class="bm-acts">' +
-      '<a href="' + siteUrl('/contact/') + '">联系我们</a>' +
+      '<a href="' + siteUrl('/contact/') + '">支持</a>' +
       '<button type="button" id="dsh-block-close">关闭</button>' +
       '</div></div>';
     document.body.appendChild(mask);
@@ -751,7 +751,7 @@
       '<h2>' + escHtml(title) + '</h2>' +
       '<p>' + escHtml(body) + '</p>' +
       '<div class="bn-acts">' +
-      '<a href="' + siteUrl('/contact/') + '">联系我们</a>' +
+      '<a href="' + siteUrl('/contact/') + '">支持</a>' +
       '<button type="button" id="dsh-ban-out">关闭</button>' +
       '</div></div>';
     document.body.appendChild(mask);
@@ -797,7 +797,7 @@
       reasonHtml +
       meta +
       '<div class="bn-acts">' +
-      '<a href="' + siteUrl('/contact/') + '">联系我们</a>' +
+      '<a href="' + siteUrl('/contact/') + '">支持</a>' +
       '<button type="button" id="dsh-ban-out">退出登录</button>' +
       '</div>' +
       '</div>';
