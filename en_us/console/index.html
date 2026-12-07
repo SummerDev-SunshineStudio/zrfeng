@@ -65,6 +65,8 @@
   .stat b { display: block; font-size: 22px; color: #00ff8c; font-family: Orbitron, monospace; }
   .stat span { font-size: 11px; color: #7fa893; }
 
+  /* 带 hidden 属性的一律不显示（主题样式可能给 .card 设了 display，这里兜一层） */
+  [hidden] { display: none !important; }
   .card {
     border: 1px solid rgba(0,255,140,0.35); border-radius: 16px;
     background: rgba(10,18,14,0.9); padding: 20px 18px; margin-bottom: 18px;
@@ -464,7 +466,9 @@
       { id: 'OTHER', name: 'Other country / region', nameEn: 'Other country / region', lang: 'en' }
     ];
     var curRegion = u.region || null;
-    var rg = '<div class="card"><h2>Region or nationality</h2>' +
+    // ⚠️ Region card hidden for now (code kept).
+    //    The <select> and its handlers are untouched — remove `hidden` to restore.
+    var rg = '<div class="card" hidden><h2>Region or nationality</h2>' +
       '<div class="meta" style="margin-bottom:10px">' +
       'Pick the region you are in or your nationality. After signing in you go straight to that language site. ' +
       'Choose “Not set” to follow the language picked on this device instead.</div>' +

@@ -65,6 +65,8 @@
   .stat b { display: block; font-size: 22px; color: #00ff8c; font-family: Orbitron, monospace; }
   .stat span { font-size: 11px; color: #7fa893; }
 
+  /* 带 hidden 属性的一律不显示（主题样式可能给 .card 设了 display，这里兜一层） */
+  [hidden] { display: none !important; }
   .card {
     border: 1px solid rgba(0,255,140,0.35); border-radius: 16px;
     background: rgba(10,18,14,0.9); padding: 20px 18px; margin-bottom: 18px;
@@ -463,7 +465,11 @@
       { id: 'OTHER', name: '其他国籍 / 地区', lang: 'en' }
     ];
     var curRegion = u.region || null;
-    var rg = '<div class="card"><h2>所在地区或国籍</h2>' +
+    // ⚠️ 暂时隐藏「所在地区」卡片（不删代码）。
+    //    用 hidden 属性而不是 display:none 内联样式，语义更明确；
+    //    里面的 select 和绑定逻辑原样保留，想恢复时把这个 hidden 去掉即可。
+    //    地区数据仍会正常下发（/api/me 的 regions），账号已有的地区偏好也照常生效。
+    var rg = '<div class="card" hidden><h2>所在地区或国籍</h2>' +
       '<div class="meta" style="margin-bottom:10px">' +
       '选择您所在的地区或您的国籍，登录后会直接进入对应的语言站点。选「不指定」则按本机上次选的语种走。</div>' +
       '<div class="pick"><label for="regionSel">地区</label>' +

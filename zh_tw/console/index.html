@@ -65,6 +65,8 @@
   .stat b { display: block; font-size: 22px; color: #00ff8c; font-family: Orbitron, monospace; }
   .stat span { font-size: 11px; color: #7fa893; }
 
+  /* 带 hidden 属性的一律不显示（主题样式可能给 .card 设了 display，这里兜一层） */
+  [hidden] { display: none !important; }
   .card {
     border: 1px solid rgba(0,255,140,0.35); border-radius: 16px;
     background: rgba(10,18,14,0.9); padding: 20px 18px; margin-bottom: 18px;
@@ -465,7 +467,9 @@
       { id: 'OTHER', name: '其他國籍 / 地區', lang: 'en' }
     ];
     var curRegion = u.region || null;
-    var rg = '<div class="card"><h2>所在地區或國籍</h2>' +
+    // ⚠️ 暫時隱藏「所在地區」卡片（不刪代碼）。
+    //    用 hidden 屬性，裡面的 select 和綁定邏輯原樣保留，恢復時去掉 hidden 即可。
+    var rg = '<div class="card" hidden><h2>所在地區或國籍</h2>' +
       '<div class="meta" style="margin-bottom:10px">' +
       '選擇您所在的地區或您的國籍，登入後會直接進入對應的語言站點。選「不指定」則依本機上次選的語種。</div>' +
       '<div class="pick"><label for="regionSel">地區</label>' +
