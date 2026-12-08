@@ -299,15 +299,68 @@
 </style>
 <link rel="stylesheet" href="/android.css">
 <!--[if lt IE 10]><link rel="stylesheet" href="/legacy.css"><![endif]-->
+
+<style>
+  /* ---------- 侧边栏 ----------
+     小屏（手机）收成顶部横向滚动条，大屏固定在左侧。
+     纯 CSS + 锚点跳转，不依赖 JS，IE 也能用。
+     用 sticky 而不是 fixed：不用给 body 加 padding，也不会挡住页脚。 */
+  .console-layout { display: flex; gap: 20px; align-items: flex-start; }
+  .sidebar {
+    flex: 0 0 168px; position: sticky; top: 56px;
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 10px 8px; border-radius: 14px;
+    background: rgba(10,18,14,0.9);
+    border: 1px solid rgba(0,255,140,0.22);
+  }
+  .sidebar a {
+    display: block; padding: 9px 12px; border-radius: 9px;
+    font-size: 13px; color: #9fb8ab; text-decoration: none;
+    white-space: nowrap; transition: background .15s, color .15s;
+  }
+  .sidebar a:hover { background: rgba(0,255,140,.08); color: #00ff8c; }
+  .content { flex: 1; min-width: 0; }
+
+  @media (max-width: 760px) {
+    .console-layout { flex-direction: column; gap: 12px; }
+    .sidebar {
+      position: static; flex: none; width: 100%;
+      flex-direction: row; gap: 4px; overflow-x: auto;
+      padding: 8px; -webkit-overflow-scrolling: touch;
+    }
+    .sidebar a { flex: none; padding: 7px 12px; font-size: 12px; }
+  }
+
+  /* 深色主题下的侧边栏配色（原站默认深绿） */
+  html[data-theme="android"] .sidebar {
+    background: var(--md-surface-1); border-color: var(--md-outline-var);
+  }
+  html[data-theme="android"] .sidebar a { color: var(--md-on-surface-var); }
+  html[data-theme="android"] .sidebar a:hover {
+    background: var(--md-ripple); color: var(--md-primary);
+  }
+</style>
 </head>
 <body>
 <div class="wrap">
   <h1>Console</h1>
   <div class="sub" id="who">Loading…</div>
-  <div id="notices"></div>
-  <div id="maint"></div>
-  <div id="me"></div>
-  <div id="app"></div>
+
+  <div class="console-layout">
+    <nav class="sidebar">
+    <a href="#sec-account">My account</a>
+    <a href="#sec-appearance">Appearance</a>
+    <a href="#sec-admin">Account management</a>
+    <a href="#sec-notice">Notices & tickets</a>
+    <a href="#sec-maint">Service status</a>
+    </nav>
+    <div class="content">
+      <div id="notices"><span id="sec-notice"></span></div>
+      <div id="maint"></div>
+      <div id="me"></div>
+      <div id="app"><span id="sec-admin-start"></span></div>
+    </div>
+  </div>
 </div>
 
 <!-- 注销弹窗：密码 → 邮件确认码 → 二次确认 -->
@@ -1611,6 +1664,58 @@
   }
 
   /* ===================== 管理员：维护时间 ===================== */
+  /* 服务暂停：读状态 + 开关。和「维护时间」是两套独立机制。 */
+  function wireSuspend() {
+    var box = document.getElementById('suspendCard');
+    if (!box) return;
+    var st = document.getElementById('suspendState');
+    var btn = document.getElementById('suspendToggle');
+    var msg = document.getElementById('suspendMsg');
+    var note = document.getElementById('suspendNote');
+    var cur = false;
+
+    function paint(on) {
+      cur = on;
+      if (st) st.textContent = on ? 'On — visitors see the pause page' : 'Off — site is serving normally';
+      if (st) st.style.color = on ? '#ff5c5c' : '#7fa893';
+      if (btn) btn.textContent = on ? 'Resume service' : 'Pause service';
+    }
+
+    fetch('/api/status', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var sp = (j && j.suspend) || {};
+        paint(!!sp.on);
+        if (sp.on && note && sp.reason) note.value = sp.reason;
+      })
+      .catch(function () { if (st) st.textContent = '读取失败'; });
+
+    if (!btn) return;
+    btn.onclick = function () {
+      var want = !cur;
+      if (want && !confirm('All visitors will be blocked (admins and the Support page are exempt). Continue?')) return;
+      btn.disabled = true;
+      fetch('/api/admin/suspend', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ on: want, reason: note ? note.value.trim() : '' })
+      }).then(function (r) { return r.json(); })
+        .then(function (j) {
+          btn.disabled = false;
+          if (j && j.ok) {
+            paint(!!(j.suspend && j.suspend.on));
+            if (msg) { msg.className = 'msg-line ok'; msg.textContent = j.message || '已保存'; }
+          } else if (msg) {
+            msg.className = 'msg-line err'; msg.textContent = (j && j.message) || '操作失败';
+          }
+        })
+        .catch(function () {
+          btn.disabled = false;
+          if (msg) { msg.className = 'msg-line err'; msg.textContent = '网络错误'; }
+        });
+    };
+  }
+
   function renderMaintenance(m) {
     if (!m) m = { set: false, active: false };
     var now = Date.now();
@@ -1629,8 +1734,22 @@
     var checked = {};
     (m.pages || []).forEach(function (id) { checked[id] = true; });
 
+    // 服务暂停卡片放在维护卡片前面（更紧急，位置更显眼）。
+    // 状态由 wireSuspend() 单独渲染，和维护互不影响。
     maintEl.innerHTML =
-      '<div class="maint"><h2>Maintenance window</h2>' +
+      '<div class="maint" id="suspendCard"><h2>Service pause</h2>' +
+      '<div class="m-stat">' +
+      '<span id="suspendState">读取中…</span>' +
+      '<br><span style="font-size:12px;opacity:.8">Stop serving visitors with one click. Everyone sees a "Service paused" page; admins and the Support page are exempt.</span>' +
+      '</div>' +
+      '<div class="m-field"><label>Optional internal note, e.g. "unusual traffic, investigating"</label>' +
+      '<input id="suspendNote" type="text" maxlength="300"></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+      '<button type="button" id="suspendToggle">…</button>' +
+      '</div>' +
+      '<div class="msg-line" id="suspendMsg"></div>' +
+      '</div>' +
+      '<div class="maint"><h2>Maintenance</h2>' +
       '<div class="m-stat">Current status: <b style="color:' + color + '">' + esc(status) + '</b>' +
       (m.set ? '<br>Maintenance window: ' + fmtClock(m.start) + ' → ' + fmtClock(m.end) : '') +
       '</div>' +
@@ -1711,6 +1830,10 @@
         saveMaint({ start: s, end: s + mins * 60000, key: kv, keepKey: !kv, pages: pickedPages() }, b);
       };
     });
+
+    // 维护卡片重绘后，顺手把服务暂停卡片也接上
+    // （两者在同一个容器里，每次重绘都是全新的 DOM，必须重新绑定）
+    wireSuspend();
   }
 
   /** 页面 id → 中文名（表由服务端在 maintenance.pageList 里下发） */
@@ -1775,6 +1898,27 @@
   }
 
   /* ===================== 入口 ===================== */
+  /* 给侧边栏锚点找目标：卡片是 JS 渲染的，渲染完再按卡片标题打 id。
+   * 纯静态锚点会跳空，所以用标题文字匹配一次。 */
+  function tagSections() {
+    var map = [
+      ['我的账户', 'sec-account'], ['我的賬戶', 'sec-account'], ['My account', 'sec-account'],
+      ['外观', 'sec-appearance'], ['外觀', 'sec-appearance'], ['Appearance', 'sec-appearance'],
+      ['账户管理', 'sec-admin'], ['賬戶管理', 'sec-admin'], ['Account management', 'sec-admin'],
+      ['服务暂停', 'sec-maint'], ['服務暫停', 'sec-maint'], ['Service pause', 'sec-maint']
+    ];
+    var nodes = document.querySelectorAll('.content .card, .content .maint');
+    for (var i = 0; i < nodes.length; i++) {
+      if (nodes[i].id) continue;
+      var h = nodes[i].querySelector('h2');
+      if (!h) continue;
+      var txt = (h.textContent || '').trim();
+      for (var j = 0; j < map.length; j++) {
+        if (txt.indexOf(map[j][0]) >= 0) { nodes[i].id = map[j][1]; break; }
+      }
+    }
+  }
+
   function loadMe() {
     return fetch('/api/me', { cache: 'no-store' })
     .then(function (r) { return r.json(); })
@@ -1793,6 +1937,7 @@
             : 'Account view · view your status and delete your account');
       renderMe(j);
       if (u.isAdmin) loadAdmin();
+      setTimeout(tagSections, 0);
     })
     .catch(function () {
       who.textContent = 'Failed to load';

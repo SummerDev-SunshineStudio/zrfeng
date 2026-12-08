@@ -3930,6 +3930,8 @@ async function handleAdminUsers(env, request) {
       count: deletions.length,
       latestAt: deletions.length ? deletions[0].at : null,
     },
+    // 服务暂停：前端据此显示暂停页/横幅
+    suspend: suspendState(await getSuspend(env)),
     maintenance: Object.assign(maintenanceState(await getMaintenance(env), Date.now()), {
       // 控制台要用它渲染「页面维护」的勾选框：服务端是这张表唯一的主人，
       // 前端只负责显示和把勾选结果发回来。
@@ -3971,6 +3973,12 @@ const RECOVER_RAND_LEN = 32;
 const MAINT_PASS_COOKIE = 'maintpass';
 
 const MAINT_KEY = 'config:maintenance';
+/* 服务暂停开关：一键开/关，不设时间窗口。
+ * 和「维护」的区别：
+ *   · 维护  = 有计划的时间段，到点自动结束，会提前发公告
+ *   · 暂停  = 紧急处置（比如发现可疑流量），随手开随手关
+ * 用独立的 KV 键，两者互不影响。 */
+const SUSPEND_KEY = 'config:suspend';
 
 /** 维护时段最长允许 30 天，防止误填出一个「永久维护」 */
 const MAINT_MAX_MS = 30 * 86400000;
@@ -4061,6 +4069,51 @@ async function getMaintenance(env) {
  *   startsInMs —— 还没开始，距离开始还有多久
  *   remainingMs—— 维护中，距离结束还有多久（到点自动关弹窗）
  */
+/**
+ * 服务暂停状态。
+ *   on     true = 正在暂停
+ *   at     开启时间
+ *   by     谁开的
+ *   reason 可选说明（默认给「不明流量」那段文案）
+ */
+async function getSuspend(env) {
+  try {
+    const v = await env.USERS.get(SUSPEND_KEY, 'json');
+    return v && v.on ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function suspendState(susp) {
+  if (!susp) return { on: false, at: null, by: null, reason: null };
+  return {
+    on: true,
+    at: Number(susp.at) || null,
+    by: String(susp.by || ''),
+    reason: String(susp.reason || ''),
+  };
+}
+
+/** 管理员开/关服务暂停 */
+async function handleAdminSuspend(env, request) {
+  const guard = await requireAdmin(env, request);
+  if (guard.error) return guard.error;
+
+  const body = await readJson(request);
+  const now = Date.now();
+
+  if (body.on === false) {
+    await env.USERS.delete(SUSPEND_KEY);
+    return json({ ok: true, message: '已恢复服务', suspend: suspendState(null) });
+  }
+
+  const reason = String(body.reason || '').trim().slice(0, 300);
+  const rec = { on: true, at: now, by: guard.session.username, reason };
+  await env.USERS.put(SUSPEND_KEY, JSON.stringify(rec));
+  return json({ ok: true, message: '服务已暂停，访客将看到暂停提示', suspend: suspendState(rec) });
+}
+
 function maintenanceState(m, now) {
   if (!m) {
     return {
@@ -6013,6 +6066,139 @@ function isZhChatPath(path) {
  *   2) 带 ?chat=allow → 放行这一次，方便自己维护时进去看
  *   3) 其他情况一律不插手（英文站 / API / 静态资源都不碰）
  */
+/**
+ * 服务暂停页。
+ * 触发场景：管理员在控制台打开「服务暂停」（通常是发现了可疑流量）。
+ *
+ * 设计要点：
+ *   · 语气安抚 —— 用户看到「暂停」容易慌，重点说明「你的信息仍然安全」
+ *   · 给出预期 —— 明确「通常仅需几分钟」，减少反复刷新
+ *   · 管理员可绕过 —— 带登录态的管理员不受影响，否则开关一开就没人能进去关
+ *   · 联系页永远放行 —— 出事了用户总得有地方找人
+ */
+function suspendPageHtml(lang, susp) {
+  const t = {
+    zh: {
+      title: '服务暂停 · zrfeng.top',
+      h1: '服务暂停',
+      p1: '我们监测到最近有不明流量出入，这些流量可能来自攻击者。',
+      p2: '请您不要担心，您的信息仍然安全，但我们很快就会恢复，这通常仅需要几分钟。',
+      note: '如果长时间没有恢复，可以通过下方邮箱联系我们：',
+      back: '稍后刷新重试',
+      lang: 'zh-CN',
+    },
+    zh_hant: {
+      title: '服務暫停 · zrfeng.top',
+      h1: '服務暫停',
+      p1: '我們監測到最近有不明流量出入，這些流量可能來自攻擊者。',
+      p2: '請您不要擔心，您的信息仍然安全，但我們很快就會恢復，這通常僅需要幾分鐘。',
+      note: '如果長時間沒有恢復，可以透過下方郵箱聯絡我們：',
+      back: '稍後重新整理重試',
+      lang: 'zh-Hant',
+    },
+    en: {
+      title: 'Service paused · zrfeng.top',
+      h1: 'Service paused',
+      p1: 'We detected unusual traffic recently, possibly from an attacker.',
+      p2: "Don't worry — your data is still safe. We'll be back up shortly; this usually only takes a few minutes.",
+      note: 'If it takes much longer, you can reach us at:',
+      back: 'Refresh in a moment',
+      lang: 'en',
+    },
+  }[lang] || null;
+  const L = t || null;
+  const en = lang === 'en';
+  // 「重试」按钮指回当前路径（点击时是 reload，href 只是给不执行 JS 的场景兜底）
+  const url_path_self = '/';
+  const T = L || {
+    title: '服务暂停 · zrfeng.top',
+    h1: '服务暂停',
+    p1: '我们监测到最近有不明流量出入，这些流量可能来自攻击者。',
+    p2: '请您不要担心，您的信息仍然安全，但我们很快就会恢复，这通常仅需要几分钟。',
+    note: '如果长时间没有恢复，可以通过下方邮箱联系我们：',
+    back: '稍后刷新重试',
+    lang: 'zh-CN',
+  };
+
+  return `<!DOCTYPE html>
+<html lang="${escHtml(T.lang)}">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>${escHtml(T.title)}</title>
+<link rel="stylesheet" href="/android.css">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;
+    background:#fbfcfe;color:#1a1c1e;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.75}
+  .box{max-width:540px;width:100%;text-align:center}
+  .icon{font-size:44px;margin-bottom:18px;opacity:.9}
+  h1{font-size:22px;font-weight:700;margin-bottom:14px;color:#1a1c1e}
+  p{font-size:14px;color:#41484d;margin-bottom:10px}
+  .safe{margin:20px auto;padding:14px 16px;border-radius:12px;
+    background:#e8f5e9;border:1px solid #a5d6a7;color:#1b5e20;font-size:13px}
+  .note{font-size:13px;color:#71787d;margin:22px 0 8px}
+  .mail a{font-size:14px;color:#00658f;text-decoration:none;border-bottom:1px solid rgba(0,101,143,.35)}
+  .btn{display:inline-block;margin-top:26px;padding:10px 26px;border-radius:999px;
+    border:1px solid #71787d;color:#00658f;text-decoration:none;font-size:14px;cursor:pointer;background:#fff}
+  .code{margin-top:28px;font-size:11px;color:#9aa0a6;letter-spacing:1px;
+    font-family:ui-monospace,Menlo,Consolas,monospace}
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="icon">🛡️</div>
+    <h1>${escHtml(T.h1)}</h1>
+    <p>${escHtml(T.p1)}</p>
+    <div class="safe">${escHtml(T.p2)}</div>
+    <div class="note">${escHtml(T.note)}</div>
+    <div class="mail"><a href="mailto:${escHtml(REGION_CONTACT_EMAIL)}">${escHtml(REGION_CONTACT_EMAIL)}</a></div>
+    <a class="btn" href="${escHtml(url_path_self)}" onclick="location.reload();return false;">${escHtml(T.back)}</a>
+    <div class="code">SERVICE PAUSED</div>
+  </div>
+</body>
+</html>`;
+}
+
+/**
+ * 服务暂停拦截。
+ * 管理员不拦（否则开关一开自己都进不去关不掉），联系页也不拦。
+ */
+async function handleSuspendGate(env, request, url) {
+  const susp = await getSuspend(env);
+  if (!susp) return null;
+
+  // 联系页永远可用：出事了用户总得有地方找人
+  const p = url.pathname;
+  if (p.indexOf('/contact') >= 0) return null;
+
+  // 管理员放行（要看得到、关得掉）
+  try {
+    const sess = await getSession(env, request);
+    if (sess) {
+      const u = await sessionUser(env, sess);
+      if (u && isAdminRole(roleOf(u))) return null;
+    }
+  } catch {
+    /* 读会话失败按普通访客处理 */
+  }
+
+  const lang = langOfPath(p) || resolveLang(request) || 'zh';
+  return new Response(suspendPageHtml(lang, susp), {
+    status: 503,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'retry-after': '300',
+      'x-zrfeng-suspend': '1',
+    },
+  });
+}
+
 function handleZhChatGate(request, url) {
   if (ZH_CHAT_ENABLED) return null;
   if (!isZhChatPath(url.pathname)) return null;
@@ -7061,6 +7247,9 @@ async function handleRequest(request, env) {
         if (path === '/api/admin/maintenance' && method === 'POST') {
           return await handleAdminMaintenance(env, request);
         }
+        if (path === '/api/admin/suspend' && method === 'POST') {
+          return await handleAdminSuspend(env, request);
+        }
         if (path === '/api/admin/ban' && method === 'POST') {
           return await handleAdminBan(env, request);
         }
@@ -7099,6 +7288,9 @@ async function handleRequest(request, env) {
         if (allow) return allow;
         const switched = handleLangSwitch(request, url);
         if (switched) return switched;
+        // 服务暂停：优先级最高 —— 管理员开了就是全站停摆，其他跳转/拦截都不用跑了
+        const suspended = await handleSuspendGate(env, request, url);
+        if (suspended) return suspended;
         // 地区准入：开关在 REGION_GATE_ENABLED，当前关闭（提示页保留备用）
         const gated = handleRegionGate(request, url);
         if (gated) return gated;
