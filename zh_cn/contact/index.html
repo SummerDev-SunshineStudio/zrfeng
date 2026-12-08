@@ -394,6 +394,45 @@
       </div>
     </div>
 
+    <!-- ===== 支持范围 ===== -->
+    <div class="sec-title gap" style="text-align:center">支持范围</div>
+    <div style="text-align:center;font-size:12px;line-height:2;color:#7fa893;margin:0 auto 8px;max-width:420px">
+      <div>1. 中华人民共和国</div>
+      <div>2. 中国台湾</div>
+      <div>3. 中国香港</div>
+      <div>4. 中国澳门</div>
+      <div>5. 美利坚合众国</div>
+    </div>
+
+    <!-- ===== 地区变更申请 ===== -->
+    <div class="sec-title gap" style="text-align:center;font-size:12px">
+      如果您的国家或地区不在上面，可以在这里申请更改账户所在的国家或地区
+    </div>
+
+    <div class="ticket" id="regionApplyBox">
+      <div id="regionApplyMain">
+        <label class="tk-anon" style="display:block;margin-bottom:8px">
+          <span style="font-size:12px;color:#7fa893">当前账户地区：<b id="curRegionName">读取中…</b></span>
+        </label>
+        <select class="tk-input" id="regionTarget">
+          <option value="">选择要更改到的地区…</option>
+        </select>
+        <button class="tk-send" id="regionApplyBtn" type="button">提交变更申请</button>
+        <div class="tk-msg" id="regionApplyMsg"></div>
+        <div class="tk-tip">
+          提交后需要管理员审核，大约 24 小时内完成。<br>
+          审核时会一并查看你的 IP、浏览器语言、设备语言、时区与封禁状态。
+        </div>
+      </div>
+      <div id="regionApplyDone" style="display:none;text-align:center;padding:18px 0">
+        <div style="font-size:15px;color:#00ff8c;margin-bottom:10px">✓ 请求已发送</div>
+        <div style="font-size:13px;line-height:1.9;color:#b9d2c5">
+          请求已发送至管理员，将由管理员进行审核，<br>
+          审核大约会在 24 小时内完成。
+        </div>
+      </div>
+    </div>
+
     <div class="back">
       <a href="/zh_cn/guide">← 返回导航站</a>
     </div>
@@ -544,6 +583,100 @@
       .catch(function () { show('网络错误，请稍后再试', false); })
       .then(function () { sendBtn.disabled = false; });
   });
+})();
+
+/* ===================== 地区变更申请 ===================== */
+(function () {
+  'use strict';
+
+  var REGIONS = [
+    { id: 'CN', name: '中华人民共和国' },
+    { id: 'TW', name: '中国台湾' },
+    { id: 'HK', name: '中国香港' },
+    { id: 'MO', name: '中国澳门' },
+    { id: 'US', name: '美利坚合众国' }
+  ];
+
+  var sel = document.getElementById('regionTarget');
+  var btn = document.getElementById('regionApplyBtn');
+  var msg = document.getElementById('regionApplyMsg');
+  var mainBox = document.getElementById('regionApplyMain');
+  var doneBox = document.getElementById('regionApplyDone');
+  var curEl = document.getElementById('curRegionName');
+  if (!sel || !btn) return;
+
+  REGIONS.forEach(function (r) {
+    var o = document.createElement('option');
+    o.value = r.id;
+    o.textContent = r.name;
+    sel.appendChild(o);
+  });
+
+  function note(text, ok) {
+    if (!msg) return;
+    msg.textContent = text;
+    msg.className = 'tk-msg' + (ok ? '' : ' err');
+  }
+
+  // 读当前账户地区（未登录就提示）
+  fetch('/api/me', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !j.loggedIn) {
+        if (curEl) curEl.textContent = '未登录';
+        if (btn) { btn.disabled = true; btn.textContent = '请先登录'; }
+        note('需要登录后才能提交地区变更申请', false);
+        return;
+      }
+      var reg = (j.user && j.user.region) || '';
+      var hit = REGIONS.filter(function (r) { return r.id === reg; })[0];
+      if (curEl) curEl.textContent = hit ? hit.name : (reg || '未设置');
+    })
+    .catch(function () { if (curEl) curEl.textContent = '读取失败'; });
+
+  btn.onclick = function () {
+    var to = sel.value;
+    if (!to) { note('请先选择要更改到的地区', false); return; }
+
+    btn.disabled = true;
+    note('正在提交…', true);
+
+    // 采集环境信息：能拿到什么就传什么，拿不到留空
+    var payload = { to: to };
+    try {
+      payload.browserLang = navigator.language || '';
+      payload.browserLangs = (navigator.languages || []).join(',');
+      payload.deviceLang = (navigator.userLanguage || navigator.language || '');
+      payload.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      payload.screen = (screen.width || 0) + 'x' + (screen.height || 0);
+    } catch (e) { /* 老浏览器可能没有 Intl，忽略 */ }
+
+    fetch('/api/region/request', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        btn.disabled = false;
+        if (j && j.ok) {
+          // 显示「已发送」提示
+          if (mainBox) mainBox.style.display = 'none';
+          if (doneBox) doneBox.style.display = '';
+          return;
+        }
+        note((j && j.message) || '提交失败', false);
+        if (j && j.needLogin) {
+          btn.textContent = '请先登录';
+          btn.disabled = true;
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        note('网络错误，请重试', false);
+      });
+  };
 })();
 </script>
   <script src="/status.js" defer></script>

@@ -415,6 +415,248 @@ async function notifyNoticeAudience(env, info) {
   return count;
 }
 
+/* ========================== 地区变更申请 ==========================
+ * 用户不能自己改地区（控制台那个入口已经隐藏），要申请、由管理员审核。
+ *
+ * 一张申请单存一条记录：
+ *   req:<id> → { at, username, from, to, status, ... 审核者 }
+ * 同时在管理员通知里塞一条，方便发现。
+ */
+
+const REGION_REQ_PREFIX = 'regionreq:';
+const REGION_REQ_MAX_KEEP = 200;
+/** 待审核的申请最多保留多少条 */
+const REGION_REQ_PENDING_MAX = 50;
+
+function regionName(id) {
+  const r = SITE_REGIONS.filter((x) => x.id === String(id || '').toUpperCase())[0];
+  return r ? r.name : (id ? String(id) : '未设置');
+}
+
+/** 列出所有申请，新的在前 */
+async function listRegionRequests(env, limit = REGION_REQ_MAX_KEEP) {
+  let keys = [];
+  try {
+    const r = await env.USERS.list({ prefix: REGION_REQ_PREFIX, limit });
+    keys = (r && r.keys) || [];
+  } catch {
+    return [];
+  }
+  keys.sort((a, b) => (a.name < b.name ? 1 : a.name > b.name ? -1 : 0));
+  const out = [];
+  for (const k of keys) {
+    let rec = null;
+    try { rec = await env.USERS.get(k.name, 'json'); } catch { rec = null; }
+    if (!rec || typeof rec !== 'object') continue;
+    out.push(Object.assign({ id: k.name.slice(REGION_REQ_PREFIX.length) }, rec));
+  }
+  return out;
+}
+
+/**
+ * 提交地区变更申请（需登录）。
+ *
+ * 会把申请时的环境信息一并记下来，供管理员判断：
+ *   IP / 浏览器语言 / 设备语言 / 时区 / 封禁状态与原因
+ */
+async function handleRegionRequestCreate(env, request) {
+  const sess = await getSession(env, request);
+  if (!sess) return json({ ok: false, message: '请先登录后再申请', needLogin: true }, 401);
+
+  const user = await sessionUser(env, sess);
+  if (!user) return json({ ok: false, message: '账户不存在' }, 404);
+
+  const body = await readJson(request);
+  const to = String(body.to || '').trim().toUpperCase();
+  if (!SITE_REGIONS.some((r) => r.id === to)) {
+    return json({ ok: false, message: '请选择要更改到的地区' }, 400);
+  }
+
+  // 当前地区：账户偏好优先，其次注册时的国家
+  let from = '';
+  try {
+    const pref = await getPref(env, user.username);
+    if (pref && langOfRegion(pref.region)) from = String(pref.region).toUpperCase();
+  } catch { /* 读不到就空着 */ }
+  if (!from && user.regCountry) from = String(user.regCountry).toUpperCase();
+
+  if (from === to) {
+    return json({ ok: false, message: '你当前已经在这个地区了' }, 400);
+  }
+
+  // 同一账户已有待审核申请 → 不许重复提交
+  const existing = await listRegionRequests(env, REGION_REQ_MAX_KEEP);
+  const pending = existing.filter(
+    (r) => r.status === 'pending' && String(r.username || '').toLowerCase() === String(user.username).toLowerCase()
+  );
+  if (pending.length) {
+    return json({ ok: false, message: '你已有一份待审核的申请，请等待管理员处理' }, 409);
+  }
+
+  const cf = request.cf || {};
+  const ban = banState(user, Date.now());
+  const now = Date.now();
+  const id = String(now).padStart(15, '0') + '-' + randomHex(3);
+
+  // 环境信息：前端尽力采集，采不到就留空，不影响提交
+  const rec = {
+    at: now,
+    username: user.username,
+    email: user.email || '',
+    from,
+    to,
+    status: 'pending',
+    // ---- 提交时的环境快照 ----
+    ip: request.headers.get('CF-Connecting-IP') || '',
+    country: String(cf.country || '').toUpperCase() || null,
+    city: cf.city || null,
+    // 浏览器上报的语言
+    browserLang: String(body.browserLang || '').slice(0, 40) || null,
+    browserLangs: String(body.browserLangs || '').slice(0, 200) || null,
+    // 设备语言（navigator.language 的另一种叫法，前端分开传以便对比）
+    deviceLang: String(body.deviceLang || '').slice(0, 40) || null,
+    timezone: String(body.timezone || '').slice(0, 60) || null,
+    screen: String(body.screen || '').slice(0, 30) || null,
+    ua: String(request.headers.get('User-Agent') || '').slice(0, 200),
+    // ---- 账户状态 ----
+    banned: !!ban.banned,
+    banReason: ban.banned ? (user.banReason || (user.banned ? '管理员封禁' : '')) : null,
+    banUntil: ban.banned && user.banUntil ? Number(user.banUntil) : null,
+    regCountry: user.regCountry || null,
+    createdAt: user.createdAt || null,
+  };
+
+  try {
+    await env.USERS.put(REGION_REQ_PREFIX + id, JSON.stringify(rec));
+  } catch {
+    return json({ ok: false, message: '申请没能保存，请稍后再试' }, 500);
+  }
+
+  // 只保留最近的若干条
+  try {
+    const all = await listRegionRequests(env, REGION_REQ_MAX_KEEP + 20);
+    for (const old of all.slice(REGION_REQ_MAX_KEEP)) {
+      await env.USERS.delete(REGION_REQ_PREFIX + old.id);
+    }
+  } catch { /* 清理失败不影响申请 */ }
+
+  return json({
+    ok: true,
+    id,
+    message: '请求已发送至管理员，将由管理员进行审核，审核大约会在 24 小时内完成',
+  });
+}
+
+/** 管理员：列出所有申请 */
+async function handleAdminRegionRequests(env, request) {
+  const guard = await requireAdmin(env, request);
+  if (guard.error) return guard.error;
+  const list = await listRegionRequests(env, REGION_REQ_MAX_KEEP);
+  // 待审核的排前面，同状态内按时间倒序
+  list.sort((a, b) => {
+    const pa = a.status === 'pending' ? 1 : 0;
+    const pb = b.status === 'pending' ? 1 : 0;
+    if (pa !== pb) return pb - pa;
+    return (Number(b.at) || 0) - (Number(a.at) || 0);
+  });
+  return json({
+    ok: true,
+    requests: list.map((r) => ({
+      id: r.id,
+      at: Number(r.at) || 0,
+      username: r.username || '',
+      email: r.email || '',
+      from: r.from || '',
+      fromName: regionName(r.from),
+      to: r.to || '',
+      toName: regionName(r.to),
+      status: r.status || 'pending',
+      ip: r.ip || '',
+      country: r.country || '',
+      city: r.city || '',
+      browserLang: r.browserLang || '',
+      browserLangs: r.browserLangs || '',
+      deviceLang: r.deviceLang || '',
+      timezone: r.timezone || '',
+      screen: r.screen || '',
+      ua: r.ua || '',
+      banned: !!r.banned,
+      banReason: r.banReason || '',
+      banUntil: r.banUntil || null,
+      regCountry: r.regCountry || '',
+      createdAt: r.createdAt || null,
+      reviewedBy: r.reviewedBy || '',
+      reviewedAt: r.reviewedAt || null,
+    })),
+  });
+}
+
+/**
+ * 管理员：同意 / 拒绝一份申请。
+ *   decision = 'approve' | 'reject'
+ * 同意时会把用户的地区偏好真的改掉。
+ */
+async function handleAdminRegionRequestDecide(env, request) {
+  const guard = await requireAdmin(env, request);
+  if (guard.error) return guard.error;
+
+  const body = await readJson(request);
+  const id = String(body.id || '').trim();
+  const decision = String(body.decision || '');
+  if (!id) return json({ ok: false, message: '缺少申请编号' }, 400);
+  if (decision !== 'approve' && decision !== 'reject') {
+    return json({ ok: false, message: 'decision 只能是 approve 或 reject' }, 400);
+  }
+
+  let rec = null;
+  try { rec = await env.USERS.get(REGION_REQ_PREFIX + id, 'json'); } catch { rec = null; }
+  if (!rec) return json({ ok: false, message: '申请不存在，可能已被处理' }, 404);
+  if (rec.status !== 'pending') {
+    return json({ ok: false, message: '这份申请已经处理过了' }, 409);
+  }
+
+  const now = Date.now();
+
+  if (decision === 'approve') {
+    const user = await getUser(env, rec.username);
+    if (!user) {
+      return json({ ok: false, message: '该账户已不存在，无法更改地区' }, 404);
+    }
+    // 只改地区偏好，不动密码 / 会话 / 其他字段
+    await putPref(env, user.username, { region: rec.to });
+  }
+
+  rec.status = decision === 'approve' ? 'approved' : 'rejected';
+  rec.reviewedBy = guard.session.username;
+  rec.reviewedAt = now;
+  const note = String(body.note || '').trim().slice(0, 300);
+  if (note) rec.reviewNote = note;
+
+  try {
+    await env.USERS.put(REGION_REQ_PREFIX + id, JSON.stringify(rec));
+  } catch {
+    return json({ ok: false, message: '处理结果没能保存' }, 500);
+  }
+
+  // 通知申请者（进「我的消息」）
+  try {
+    await pushNotification(env, notifOwner(rec.username, null), {
+      kind: 'region-request',
+      title: decision === 'approve' ? '地区变更已通过' : '地区变更未通过',
+      text: decision === 'approve'
+        ? '你申请的地区变更（' + regionName(rec.from) + ' → ' + regionName(rec.to) + '）已通过审核。'
+        : '你申请的地区变更（' + regionName(rec.from) + ' → ' + regionName(rec.to) + '）未通过审核。' + (note ? '说明：' + note : ''),
+    });
+  } catch { /* 通知发不出去不影响结果 */ }
+
+  return json({
+    ok: true,
+    message: decision === 'approve' ? '已同意，该用户的地区已更新' : '已拒绝',
+    id,
+    status: rec.status,
+  });
+}
+
 /* ---------------- 同 IP 注册策略 ---------------- */
 
 /** 读取当前策略：blockSameIp = 关闭同 IP 重复注册 */
@@ -7249,6 +7491,18 @@ async function handleRequest(request, env) {
         }
         if (path === '/api/admin/suspend' && method === 'POST') {
           return await handleAdminSuspend(env, request);
+        }
+
+        // 地区变更申请：用户提交
+        if (path === '/api/region/request' && method === 'POST') {
+          return await handleRegionRequestCreate(env, request);
+        }
+        // 管理员：列申请 / 审批
+        if (path === '/api/admin/region-requests' && method === 'GET') {
+          return await handleAdminRegionRequests(env, request);
+        }
+        if (path === '/api/admin/region-requests/decide' && method === 'POST') {
+          return await handleAdminRegionRequestDecide(env, request);
         }
         if (path === '/api/admin/ban' && method === 'POST') {
           return await handleAdminBan(env, request);

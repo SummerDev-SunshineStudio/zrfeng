@@ -394,6 +394,44 @@
       </div>
     </div>
 
+    <!-- ===== Supported regions ===== -->
+    <div class="sec-title gap" style="text-align:center">Supported regions</div>
+    <div style="text-align:center;font-size:12px;line-height:2;color:#7fa893;margin:0 auto 8px;max-width:420px">
+      <div>1. People's Republic of China</div>
+      <div>2. Taiwan, China</div>
+      <div>3. Hong Kong SAR, China</div>
+      <div>4. Macao SAR, China</div>
+      <div>5. United States</div>
+    </div>
+
+    <div class="sec-title gap" style="text-align:center;font-size:12px">
+      If your country or region isn't listed above, you can request a change here
+    </div>
+
+    <div class="ticket" id="regionApplyBox">
+      <div id="regionApplyMain">
+        <label class="tk-anon" style="display:block;margin-bottom:8px">
+          <span style="font-size:12px;color:#7fa893">Current account region: <b id="curRegionName">Loading…</b></span>
+        </label>
+        <select class="tk-input" id="regionTarget">
+          <option value="">Choose a region…</option>
+        </select>
+        <button class="tk-send" id="regionApplyBtn" type="button">Submit change request</button>
+        <div class="tk-msg" id="regionApplyMsg"></div>
+        <div class="tk-tip">
+          Requests are reviewed by the administrator, usually within 24 hours.<br>
+          The reviewer will also see your IP, browser language, device language, timezone and ban status.
+        </div>
+      </div>
+      <div id="regionApplyDone" style="display:none;text-align:center;padding:18px 0">
+        <div style="font-size:15px;color:#00ff8c;margin-bottom:10px">✓ Request sent</div>
+        <div style="font-size:13px;line-height:1.9;color:#b9d2c5">
+          Your request has been sent to the administrator for review.<br>
+          Review usually takes about 24 hours.
+        </div>
+      </div>
+    </div>
+
     <div class="back">
       <a href="/en_us/guide/">← Back to the directory</a>
     </div>
@@ -544,6 +582,91 @@
       .catch(function () { show('Network error, please try again later', false); })
       .then(function () { sendBtn.disabled = false; });
   });
+})();
+
+/* ===================== Region change request ===================== */
+(function () {
+  'use strict';
+
+  var REGIONS = [{ id: 'CN', name: "People's Republic of China" }, { id: 'TW', name: "Taiwan, China" }, { id: 'HK', name: "Hong Kong SAR, China" }, { id: 'MO', name: "Macao SAR, China" }, { id: 'US', name: "United States" }];
+
+  var sel = document.getElementById('regionTarget');
+  var btn = document.getElementById('regionApplyBtn');
+  var msg = document.getElementById('regionApplyMsg');
+  var mainBox = document.getElementById('regionApplyMain');
+  var doneBox = document.getElementById('regionApplyDone');
+  var curEl = document.getElementById('curRegionName');
+  if (!sel || !btn) return;
+
+  REGIONS.forEach(function (r) {
+    var o = document.createElement('option');
+    o.value = r.id;
+    o.textContent = r.name;
+    sel.appendChild(o);
+  });
+
+  function note(text, ok) {
+    if (!msg) return;
+    msg.textContent = text;
+    msg.className = 'tk-msg' + (ok ? '' : ' err');
+  }
+
+  fetch('/api/me', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !j.loggedIn) {
+        if (curEl) curEl.textContent = 'Not signed in';
+        if (btn) { btn.disabled = true; btn.textContent = 'Please sign in'; }
+        note('You need to sign in before requesting a region change', false);
+        return;
+      }
+      var reg = (j.user && j.user.region) || '';
+      var hit = REGIONS.filter(function (r) { return r.id === reg; })[0];
+      if (curEl) curEl.textContent = hit ? hit.name : (reg || 'Not set');
+    })
+    .catch(function () { if (curEl) curEl.textContent = 'Could not load'; });
+
+  btn.onclick = function () {
+    var to = sel.value;
+    if (!to) { note('Please choose a region first', false); return; }
+
+    btn.disabled = true;
+    note('Submitting…', true);
+
+    var payload = { to: to };
+    try {
+      payload.browserLang = navigator.language || '';
+      payload.browserLangs = (navigator.languages || []).join(',');
+      payload.deviceLang = (navigator.userLanguage || navigator.language || '');
+      payload.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      payload.screen = (screen.width || 0) + 'x' + (screen.height || 0);
+    } catch (e) { /* old browsers */ }
+
+    fetch('/api/region/request', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        btn.disabled = false;
+        if (j && j.ok) {
+          if (mainBox) mainBox.style.display = 'none';
+          if (doneBox) doneBox.style.display = '';
+          return;
+        }
+        note((j && j.message) || 'Submit failed', false);
+        if (j && j.needLogin) {
+          btn.textContent = 'Please sign in';
+          btn.disabled = true;
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        note('Network error, please retry', false);
+      });
+  };
 })();
 </script>
   <script src="/en_us/status.js" defer></script>

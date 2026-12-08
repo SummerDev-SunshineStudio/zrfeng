@@ -1665,6 +1665,74 @@
 
   /* ===================== 管理员：维护时间 ===================== */
   /* 服务暂停：读状态 + 开关。和「维护时间」是两套独立机制。 */
+  /* ---------- 地区变更申请：渲染 + 审批 ---------- */
+  function loadRegionRequests() {
+    var box = document.getElementById('regionReqList');
+    if (!box) return;
+    fetch('/api/admin/region-requests', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        var list = (j && j.requests) || [];
+        if (!list.length) {
+          box.innerHTML = '<div class="center" style="opacity:.6">暂无申请</div>';
+          return;
+        }
+        box.innerHTML = list.map(function (q) {
+          var statusTag = q.status === 'pending'
+            ? '<span class="tag trial">待审核</span>'
+            : (q.status === 'approved'
+              ? '<span class="tag active">已同意</span>'
+              : '<span class="tag blocked">已拒绝</span>');
+          var rows = [
+            ['IP', q.ip || '—'],
+            ['浏览器语言', q.browserLang || '—'],
+            ['设备语言', q.deviceLang || '—'],
+            ['时区', q.timezone || '—'],
+            ['屏幕', q.screen || '—'],
+            ['封禁状态', q.banned ? ('封禁状态ned' + (q.banReason ? '（封禁原因：' + esc(q.banReason) + '）' : '')) : '正常']
+          ].map(function (kv) {
+            return '<div style="font-size:11px;color:#7fa893;margin-top:2px">' +
+              esc(kv[0]) + '：' + esc(kv[1]) + '</div>';
+          }).join('');
+          var acts = q.status === 'pending'
+            ? '<div style="display:flex;gap:8px;margin-top:8px">' +
+              '<button type="button" data-rq-ok="' + esc(q.id) + '">同意</button>' +
+              '<button type="button" class="warn" data-rq-no="' + esc(q.id) + '">拒绝</button>' +
+              '</div>'
+            : '<div style="font-size:11px;color:#5d7a6c;margin-top:6px">审核人：' + esc(q.reviewedBy || '') + '</div>';
+          return '<div class="row" style="display:block">' +
+            '<div class="name">' + esc(q.username) + ' ' + statusTag + '</div>' +
+            '<div class="meta">' + esc(q.fromName || q.from || '—') + ' → ' + esc(q.toName || q.to) + '</div>' +
+            rows + acts + '</div>';
+        }).join('');
+
+        box.querySelectorAll('button[data-rq-ok]').forEach(function (b) {
+          b.onclick = function () { decideRegionRequest(b.getAttribute('data-rq-ok'), 'approve'); };
+        });
+        box.querySelectorAll('button[data-rq-no]').forEach(function (b) {
+          b.onclick = function () { decideRegionRequest(b.getAttribute('data-rq-no'), 'reject'); };
+        });
+      })
+      .catch(function () {
+        box.innerHTML = '<div class="center" style="opacity:.6">—</div>';
+      });
+  }
+
+  function decideRegionRequest(id, decision) {
+    var label = decision === 'approve' ? '同意' : '拒绝';
+    if (!confirm(label + '？')) return;
+    fetch('/api/admin/region-requests/decide', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: id, decision: decision })
+    }).then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) loadRegionRequests();
+        else alert((j && j.message) || '操作失败');
+      })
+      .catch(function () { alert('网络错误'); });
+  }
+
   function wireSuspend() {
     var box = document.getElementById('suspendCard');
     if (!box) return;
@@ -1748,6 +1816,9 @@
       '<button type="button" id="suspendToggle">…</button>' +
       '</div>' +
       '<div class="msg-line" id="suspendMsg"></div>' +
+      '</div>' +
+      '<div class="card" id="regionReqCard"><h2>地区变更申请</h2>' +
+      '<div id="regionReqList">暂无申请</div>' +
       '</div>' +
       '<div class="maint"><h2>维护时间</h2>' +
       '<div class="m-stat">当前状态：<b style="color:' + color + '">' + esc(status) + '</b>' +
@@ -1834,6 +1905,7 @@
     // 维护卡片重绘后，顺手把服务暂停卡片也接上
     // （两者在同一个容器里，每次重绘都是全新的 DOM，必须重新绑定）
     wireSuspend();
+    loadRegionRequests();
   }
 
   /** 页面 id → 中文名（表由服务端在 maintenance.pageList 里下发） */

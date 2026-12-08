@@ -394,6 +394,42 @@
       </div>
     </div>
 
+    <!-- ===== 支持范围 ===== -->
+    <div class="sec-title gap" style="text-align:center">支持範圍</div>
+    <div style="text-align:center;font-size:12px;line-height:2;color:#7fa893;margin:0 auto 8px;max-width:420px">
+      <div>1. 中华人民共和国</div>
+      <div>2. 中國台灣</div>
+      <div>3. 中國香港</div>
+      <div>4. 中國澳門</div>
+      <div>5. 美利堅合眾國</div>
+    </div>
+
+    <div class="sec-title gap" style="text-align:center;font-size:12px">
+      如果您的國家或地區不在上面，可以在這裡申請更改賬戶所在的國家或地區
+    </div>
+
+    <div class="ticket" id="regionApplyBox">
+      <div id="regionApplyMain">
+        <label class="tk-anon" style="display:block;margin-bottom:8px">
+          <span style="font-size:12px;color:#7fa893">當前賬戶地區：<b id="curRegionName">讀取失敗…</b></span>
+        </label>
+        <select class="tk-input" id="regionTarget">
+          <option value="">選擇要更改到的地區…</option>
+        </select>
+        <button class="tk-send" id="regionApplyBtn" type="button">提交變更申請</button>
+        <div class="tk-msg" id="regionApplyMsg"></div>
+        <div class="tk-tip">
+          提交後需要管理員審核，大約 24 小時內完成。<br>審核時會一併查看你的 IP、瀏覽器語言、裝置語言、時區與封禁狀態。
+        </div>
+      </div>
+      <div id="regionApplyDone" style="display:none;text-align:center;padding:18px 0">
+        <div style="font-size:15px;color:#00ff8c;margin-bottom:10px">✓ 請求已發送</div>
+        <div style="font-size:13px;line-height:1.9;color:#b9d2c5">
+          請求已發送至管理員，將由管理員進行審核，<br>審核大約會在 24 小時內完成。
+        </div>
+      </div>
+    </div>
+
     <div class="back">
       <a href="/zh_tw/guide">← 返回導航站</a>
     </div>
@@ -544,6 +580,91 @@
       .catch(function () { show('網路錯誤，請稍後再試', false); })
       .then(function () { sendBtn.disabled = false; });
   });
+})();
+
+/* ===================== 地區變更申請 / Region change request ===================== */
+(function () {
+  'use strict';
+
+  var REGIONS = [{ id: 'CN', name: '中华人民共和国' }, { id: 'TW', name: '中國台灣' }, { id: 'HK', name: '中國香港' }, { id: 'MO', name: '中國澳門' }, { id: 'US', name: '美利堅合眾國' }];
+
+  var sel = document.getElementById('regionTarget');
+  var btn = document.getElementById('regionApplyBtn');
+  var msg = document.getElementById('regionApplyMsg');
+  var mainBox = document.getElementById('regionApplyMain');
+  var doneBox = document.getElementById('regionApplyDone');
+  var curEl = document.getElementById('curRegionName');
+  if (!sel || !btn) return;
+
+  REGIONS.forEach(function (r) {
+    var o = document.createElement('option');
+    o.value = r.id;
+    o.textContent = r.name;
+    sel.appendChild(o);
+  });
+
+  function note(text, ok) {
+    if (!msg) return;
+    msg.textContent = text;
+    msg.className = 'tk-msg' + (ok ? '' : ' err');
+  }
+
+  fetch('/api/me', { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !j.loggedIn) {
+        if (curEl) curEl.textContent = '未登入';
+        if (btn) { btn.disabled = true; btn.textContent = '請先登入'; }
+        note('需要登入後才能提交地區變更申請', false);
+        return;
+      }
+      var reg = (j.user && j.user.region) || '';
+      var hit = REGIONS.filter(function (r) { return r.id === reg; })[0];
+      if (curEl) curEl.textContent = hit ? hit.name : (reg || '未設定');
+    })
+    .catch(function () { if (curEl) curEl.textContent = '讀取失敗'; });
+
+  btn.onclick = function () {
+    var to = sel.value;
+    if (!to) { note('請先選擇要更改到的地區', false); return; }
+
+    btn.disabled = true;
+    note('正在提交…', true);
+
+    var payload = { to: to };
+    try {
+      payload.browserLang = navigator.language || '';
+      payload.browserLangs = (navigator.languages || []).join(',');
+      payload.deviceLang = (navigator.userLanguage || navigator.language || '');
+      payload.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+      payload.screen = (screen.width || 0) + 'x' + (screen.height || 0);
+    } catch (e) { /* 老瀏覽器忽略 */ }
+
+    fetch('/api/region/request', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        btn.disabled = false;
+        if (j && j.ok) {
+          if (mainBox) mainBox.style.display = 'none';
+          if (doneBox) doneBox.style.display = '';
+          return;
+        }
+        note((j && j.message) || '提交失敗', false);
+        if (j && j.needLogin) {
+          btn.textContent = '請先登入';
+          btn.disabled = true;
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        note('網路錯誤，請重試', false);
+      });
+  };
 })();
 </script>
   <script src="/status.js" defer></script>
