@@ -366,35 +366,14 @@
 
     <div class="sec-title gap">提交工單</div>
 
-    <div class="ticket">
-      <input class="tk-input" id="tkTitle" type="text" maxlength="80" autocomplete="off"
-             placeholder="標題（至少 3 個字）">
-      <textarea class="tk-input tk-area" id="tkBody" maxlength="2000"
-                placeholder="正文（至少 10 個字）—— 請把問題或想法寫清楚一點"></textarea>
-      <input class="tk-input" id="tkContact" type="text" maxlength="100" autocomplete="off"
-             placeholder="聯絡方式（選填，方便我回復你）">
-
-      <!-- 機器人陷阱：正常使用者看不見這個框，也不會去填 -->
-      <div class="tk-hp" aria-hidden="true">
-        <label for="tkSite">你的個人網站</label>
-        <input id="tkSite" name="website" type="text" tabindex="-1" autocomplete="off">
+    <div class="ticket" style="text-align:center;padding:22px 18px">
+      <div style="font-size:13px;color:#9fb8ab;line-height:1.9;margin-bottom:16px">
+        工單系統已經獨立成單獨頁面：可以新建工單、查看處理進度、和管理員來回溝通。
       </div>
-
-      <label class="tk-anon" for="tkAnon">
-        <input id="tkAnon" type="checkbox">
-        <span>匿名傳送</span>
-        <span class="tk-anon-tip">（勾上後控制台只顯示「已匿名」，不顯示你的使用者名稱；代價是這條工單優先順序會降低，排在最下面）</span>
-      </label>
-
-      <button class="tk-send" id="tkSend" type="button">提交工單</button>
-      <div class="tk-msg" id="tkMsg"></div>
-      <div class="tk-tip">
-        標題至少 3 個字，正文至少 10 個字。<br>
-        標題或正文裡全是數字 / 標點的話，會被當成垃圾工單直接銷燬（不儲存、不留記錄）。
-      </div>
+      <a class="tk-send" href="/zh_tw/tickets/"
+         style="display:inline-block;text-decoration:none;line-height:2.2">前往工單系統 →</a>
     </div>
-
-    <!-- ===== 支持范围 ===== -->
+ ===== -->
     <div class="sec-title gap" style="text-align:center">支持範圍</div>
     <div style="text-align:center;font-size:12px;line-height:2;color:#7fa893;margin:0 auto 8px;max-width:420px">
       <div>1. 中华人民共和国</div>
@@ -486,102 +465,6 @@
 </script>
 
 <script>
-/* ===================== 提交工單 =====================
- * 判定規則和服務端完全一致：本地先攔一次，省一趟網路往返；
- * 服務端還會再判一次（前端可以被繞過，以服務端為準）。
- */
-(function () {
-  var titleEl = document.getElementById('tkTitle');
-  var bodyEl = document.getElementById('tkBody');
-  var contactEl = document.getElementById('tkContact');
-  var siteEl = document.getElementById('tkSite');
-  var anonEl = document.getElementById('tkAnon');
-  var sendBtn = document.getElementById('tkSend');
-  var msgEl = document.getElementById('tkMsg');
-  if (!sendBtn || !msgEl) return;
-
-  var TITLE_MIN = 3;
-  var BODY_MIN = 10;
-
-  /** 指令碼開始跑的時間：配合服務端判斷「是不是機器人秒填秒交」 */
-  var START = Date.now();
-
-  /** 字數：去掉空白後按碼點算 */
-  function charCount(s) {
-    return Array.from(String(s == null ? '' : s).replace(/\s+/gu, '')).length;
-  }
-
-  /** 裡面有沒有實際文字（漢字 / 字母 / 假名……） */
-  function hasWord(s) {
-    return /\p{L}/u.test(String(s == null ? '' : s));
-  }
-
-  function show(text, ok) {
-    msgEl.textContent = text;
-    msgEl.className = 'tk-msg show ' + (ok ? 'ok' : 'bad');
-  }
-
-  function localSpam(t, b) {
-    if (charCount(t) < TITLE_MIN) {
-      return '標題至少要 ' + TITLE_MIN + ' 個字，這條已按垃圾工單銷燬，補充後可以重新提交。';
-    }
-    if (charCount(b) < BODY_MIN) {
-      return '正文至少要 ' + BODY_MIN + ' 個字，這條已按垃圾工單銷燬，補充後可以重新提交。';
-    }
-    if (!hasWord(t) || !hasWord(b)) {
-      return '標題或正文裡沒有實際文字（全是數字或標點），這條已按垃圾工單銷燬。';
-    }
-    return '';
-  }
-
-  sendBtn.addEventListener('click', function () {
-    var t = titleEl.value.trim();
-    var b = bodyEl.value.trim();
-    var c = contactEl.value.trim();
-
-    if (!t && !b) { show('請填寫標題和正文內容', false); return; }
-
-    var spam = localSpam(t, b);
-    if (spam) { show(spam, false); return; }
-
-    sendBtn.disabled = true;
-    show('正在提交…', true);
-
-    fetch('/api/ticket', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        title: t,
-        body: b,
-        contact: c,
-        site: siteEl ? siteEl.value : '',
-        elapsedMs: Date.now() - START,
-        anonymous: !!(anonEl && anonEl.checked),
-      }),
-    })
-      .then(function (r) { return r.json().catch(function () { return {}; }); })
-      .then(function (j) {
-        if (j && j.ok) {
-          titleEl.value = '';
-          bodyEl.value = '';
-          contactEl.value = '';
-          if (anonEl) anonEl.checked = false;
-          // 編號是以後檢視回復、繼續追問的憑據；回覆出現在「通知板塊 → 我的訊息」
-          show(
-            (j.message || '工單已提交，我會盡快檢視。') +
-              (j.id ? '　編號 ' + j.id + '（回覆會出現在「通知板塊 → 我的訊息」裡）' : ''),
-            true
-          );
-        } else {
-          // 內容太短 / 全是數字標點：服務端已把這條銷燬，文字留在框裡讓人改
-          show((j && j.message) || '提交失敗，請稍後再試', false);
-        }
-      })
-      .catch(function () { show('網路錯誤，請稍後再試', false); })
-      .then(function () { sendBtn.disabled = false; });
-  });
-})();
-
 /* ===================== 地區變更申請 / Region change request ===================== */
 (function () {
   'use strict';

@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<!--[if lt IE 11]><script src="/legacy-polyfill.js"></script><![endif]-->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>/* 主题固定为「原生安卓」；旧的亮色 / 暗色已下线，老值一律当成 android，避免闪色 */(function(){document.documentElement.setAttribute('data-theme','android');})();</script>
+<script>/* 老浏览器兜底：缺 fetch/Promise 时给桩 + 提示，避免整段脚本崩掉 */(function () {
+  if (typeof fetch === 'function' && typeof Promise === 'function') return;
+  if (!window.fetch) {
+    window.fetch = function () {
+      return { then: function () { return this; }, catch: function (fn) { try { fn(); } catch (e) {} return this; } };
+    };
+  }
+  window.__dshLegacyBrowser = true;
+  function banner() {
+    var b = document.createElement('div');
+    b.setAttribute('style',
+      'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;padding:10px 14px;' +
+      'background:#fff8e1;color:#6b4a00;border-top:1px solid #b26a00;' +
+      'font:13px/1.6 "Microsoft YaHei",sans-serif;text-align:center');
+    b.textContent = '你的瀏覽器版本過舊，工單功能可能無法使用。建議升級到新版 Chrome、Edge 或 Firefox。';
+    document.body.appendChild(b);
+  }
+  if (document.body) banner();
+  else if (document.addEventListener) document.addEventListener('DOMContentLoaded', banner);
+})();</script>
+<title>工單 · zrfeng.top</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    padding: 56px 16px 60px;
+    background: #fbfcfe;
+    color: #1a1c1e;
+    font-family: "Noto Sans SC", -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 14px;
+    line-height: 1.7;
+  }
+
+  .wrap { max-width: 900px; margin: 0 auto; }
+
+  h1 { font-size: 24px; color: #00658f; margin-bottom: 4px; }
+  .sub { font-size: 12px; color: #71787d; margin-bottom: 22px; }
+
+  /* ---------- 布局：左列表 + 右详情 ---------- */
+  .layout { display: flex; gap: 18px; align-items: flex-start; }
+  .list-col { flex: 0 0 300px; }
+  .main-col { flex: 1; min-width: 0; }
+
+  @media (max-width: 760px) {
+    .layout { flex-direction: column; }
+    .list-col { flex: none; width: 100%; }
+  }
+
+  /* ---------- 卡片 ---------- */
+  .card {
+    background: #ffffff;
+    border: 1px solid #e1e6ea;
+    border-radius: 14px;
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .card h2 {
+    font-size: 14px;
+    color: #00658f;
+    margin-bottom: 12px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* ---------- 新建按钮 ---------- */
+  .btn-new {
+    width: 100%;
+    padding: 11px;
+    border-radius: 10px;
+    border: none;
+    background: #00658f;
+    color: #fff;
+    font-size: 14px;
+    font-family: inherit;
+    cursor: pointer;
+    margin-bottom: 14px;
+    font-weight: 600;
+  }
+  .btn-new:hover { background: #00527a; }
+  .btn-new:disabled { opacity: .5; cursor: default; }
+
+  /* ---------- 工单列表 ---------- */
+  .tk-item {
+    padding: 11px 12px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    margin-bottom: 4px;
+    transition: background .15s, border-color .15s;
+  }
+  .tk-item:hover { background: #f3f6fa; }
+  .tk-item.on { background: #e3f0f8; border-color: #9fcbe0; }
+
+  .tk-title {
+    font-size: 13.5px;
+    color: #1a1c1e;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tk-meta {
+    font-size: 11px;
+    color: #71787d;
+    margin-top: 3px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  /* ---------- 状态标签 ---------- */
+  .st {
+    display: inline-block;
+    padding: 1px 8px;
+    border-radius: 20px;
+    font-size: 10.5px;
+    border: 1px solid;
+  }
+  .st.pending { color: #b26a00; border-color: #e0b060; background: #fff8e1; }
+  .st.replied { color: #1b6e3c; border-color: #8fc9a6; background: #e8f5e9; }
+  .st.closed  { color: #71787d; border-color: #c1c7cc; background: #f3f6fa; }
+
+  /* ---------- 详情区 ---------- */
+  .empty-box {
+    text-align: center;
+    padding: 46px 20px;
+    color: #71787d;
+    font-size: 13px;
+  }
+
+  .detail-head {
+    border-bottom: 1px solid #e1e6ea;
+    padding-bottom: 12px;
+    margin-bottom: 14px;
+  }
+  .detail-title { font-size: 16px; font-weight: 600; margin-bottom: 5px; }
+  .detail-sub { font-size: 11.5px; color: #71787d; }
+
+  /* ---------- 消息气泡 ---------- */
+  .msg {
+    display: flex;
+    gap: 9px;
+    margin-bottom: 15px;
+  }
+  .msg.me { flex-direction: row-reverse; }
+  .msg .ava {
+    width: 30px; height: 30px; border-radius: 50%; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700;
+  }
+  .msg.user .ava { background: #e3f0f8; color: #00658f; }
+  .msg.admin .ava { background: #e8f5e9; color: #1b6e3c; }
+  .msg .bubble {
+    max-width: 78%;
+    padding: 10px 13px;
+    border-radius: 12px;
+    font-size: 13.5px;
+    line-height: 1.75;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .msg.user .bubble { background: #f3f6fa; color: #1a1c1e; }
+  .msg.admin .bubble { background: #e8f5e9; color: #14361f; }
+  .msg .who { font-size: 11px; color: #71787d; margin-bottom: 3px; }
+
+  /* ---------- 回复框 ---------- */
+  .reply-box { border-top: 1px solid #e1e6ea; padding-top: 14px; margin-top: 6px; }
+  textarea, input[type="text"] {
+    width: 100%;
+    padding: 9px 11px;
+    border-radius: 9px;
+    border: 1px solid #c1c7cc;
+    background: #fff;
+    color: #1a1c1e;
+    font-size: 13.5px;
+    font-family: inherit;
+    resize: vertical;
+  }
+  textarea:focus, input[type="text"]:focus {
+    outline: 2px solid #00658f;
+    outline-offset: 1px;
+  }
+  .field { margin-bottom: 11px; }
+  .field label { display: block; font-size: 12px; color: #71787d; margin-bottom: 5px; }
+
+  .btn {
+    padding: 9px 20px;
+    border-radius: 9px;
+    border: 1px solid #71787d;
+    background: #fff;
+    color: #00658f;
+    font-size: 13.5px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  .btn:hover { background: #f3f6fa; }
+  .btn.primary {
+    background: #00658f; border-color: #00658f; color: #fff;
+  }
+  .btn.primary:hover { background: #00527a; }
+  .btn:disabled { opacity: .5; cursor: default; }
+
+  .actions { display: flex; gap: 9px; flex-wrap: wrap; margin-top: 10px; }
+
+  .msg-line { font-size: 12.5px; margin-top: 9px; min-height: 18px; }
+  .msg-line.ok { color: #1b6e3c; }
+  .msg-line.err { color: #ba1a1a; }
+
+  .hint { font-size: 11px; color: #9aa0a6; margin-top: 6px; }
+
+  .back { text-align: center; margin-top: 26px; }
+  .back a { font-size: 13px; color: #00658f; text-decoration: none; }
+
+  /* 未登录时的遮罩提示 */
+  .need-login {
+    text-align: center;
+    padding: 40px 20px;
+  }
+  .need-login a {
+    display: inline-block;
+    margin-top: 14px;
+    padding: 9px 22px;
+    border-radius: 9px;
+    background: #00658f;
+    color: #fff;
+    text-decoration: none;
+    font-size: 13.5px;
+  }
+</style>
+<link rel="stylesheet" href="/android.css">
+<!--[if lt IE 10]><link rel="stylesheet" href="/legacy.css"><![endif]-->
+</head>
+<body>
+  <div class="wrap">
+    <h1>工單</h1>
+    <p class="sub">提交問題、查看進度與回覆。登入後可跨裝置查看自己的工單。</p>
+
+    <div class="layout">
+      <!-- 左：工单列表 -->
+      <div class="list-col">
+        <button class="btn-new" id="btnNew" type="button">+ 新建工單</button>
+        <div class="card">
+          <h2>我的工單 <span id="listCount" style="font-weight:400;font-size:11.5px;color:#71787d"></span></h2>
+          <div id="ticketList"><div class="empty-box" style="padding:20px">載入中…</div></div>
+        </div>
+      </div>
+
+      <!-- 右：详情 / 新建 -->
+      <div class="main-col">
+        <div class="card" id="mainCard">
+          <div class="empty-box" id="mainEmpty">
+            選擇左側的工單查看詳情，或點「新建工單」提交新的問題。
+          </div>
+
+          <!-- 新建表单 -->
+          <div id="newView" style="display:none">
+            <div class="detail-head">
+              <div class="detail-title">新建工單</div>
+              <div class="detail-sub">請把問題描述清楚，方便快速定位</div>
+            </div>
+            <div class="field">
+              <label for="newTitle">標題</label>
+              <input id="newTitle" type="text" maxlength="80" placeholder="一句話概括問題（至少 3 個字）">
+            </div>
+            <div class="field">
+              <label for="newBody">詳細描述</label>
+              <textarea id="newBody" rows="8" maxlength="2000" placeholder="發生了什麼、什麼時間、你期望的結果…（至少 10 個字）"></textarea>
+            </div>
+            <div class="field">
+              <label for="newContact">聯絡方式（選填）</label>
+              <input id="newContact" type="text" maxlength="100" placeholder="郵箱 / QQ / 其他，方便我回覆你">
+            </div>
+            <div class="field">
+              <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+                <input id="newAnon" type="checkbox" style="width:auto;margin:0">
+                <span style="font-size:13px">匿名提交</span>
+              </label>
+              <div class="hint">勾上後管理員看不到你的用戶名；代價是優先級降低，排在後面處理。</div>
+            </div>
+            <!-- 机器人陷阱 -->
+            <div style="position:absolute;left:-9999px" aria-hidden="true">
+              <label for="newSite">你的個人網站</label>
+              <input id="newSite" name="website" type="text" tabindex="-1" autocomplete="off">
+            </div>
+            <div class="actions">
+              <button class="btn primary" id="btnSubmit" type="button">提交工單</button>
+              <button class="btn" id="btnCancelNew" type="button">取消</button>
+            </div>
+            <div class="msg-line" id="newMsg"></div>
+            <div class="hint">
+              標題至少 3 個字，正文至少 10 個字。<br>
+              標題或正文全是數字 / 標點會被當成垃圾工單直接銷毀。
+            </div>
+          </div>
+
+          <!-- 详情视图 -->
+          <div id="detailView" style="display:none">
+            <div class="detail-head">
+              <div class="detail-title" id="dTitle"></div>
+              <div class="detail-sub" id="dSub"></div>
+            </div>
+            <div id="dMsgs"></div>
+            <div class="reply-box" id="replyBox">
+              <div class="field">
+                <label for="replyText">補充說明 / 回覆</label>
+                <textarea id="replyText" rows="4" maxlength="2000" placeholder="繼續追問或補充資訊…"></textarea>
+              </div>
+              <div class="actions">
+                <button class="btn primary" id="btnReply" type="button">發送</button>
+              </div>
+              <div class="msg-line" id="replyMsg"></div>
+            </div>
+          </div>
+
+          <!-- 未登录 -->
+          <div id="loginView" style="display:none">
+            <div class="need-login">
+              <div style="font-size:15px;margin-bottom:8px">需要登入後才能提交工單</div>
+              <div class="hint" style="font-size:12px">登入後可以跨裝置查看自己的工單和回覆</div>
+              <a href="/zh_tw/login/">前往登入</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="back"><a href="/zh_tw/guide">← 返回導航站</a></div>
+  </div>
+
+<script>
+(function () {
+  'use strict';
+
+  var START = Date.now();
+
+  function el(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function fmt(ts) {
+    if (!ts) return '';
+    var d = new Date(Number(ts));
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    return (d.getMonth() + 1) + '-' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
+  var TICKETS = [];
+  var CURRENT = null;   // 当前选中的工单 id
+  var LOGGED = false;
+
+  function showView(which) {
+    el('newView').style.display = which === 'new' ? '' : 'none';
+    el('detailView').style.display = which === 'detail' ? '' : 'none';
+    el('loginView').style.display = which === 'login' ? '' : 'none';
+    el('mainEmpty').style.display = which === 'empty' ? '' : 'none';
+  }
+
+  function statusOf(t) {
+    // 有待回复的管理員回复 → replied；否则 pending
+    var reps = t.replies || [];
+    var lastAdmin = -1, lastUser = -1;
+    reps.forEach(function (r, i) {
+      if (r.by === 'admin') lastAdmin = i;
+      else lastUser = i;
+    });
+    if (lastAdmin > lastUser) return 'replied';
+    return 'pending';
+  }
+
+  function statusLabel(st) {
+    if (st === 'replied') return '有新回覆';
+    if (st === 'closed') return '已關閉';
+    return '等待處理';
+  }
+
+  function renderList() {
+    var box = el('ticketList');
+    var cnt = el('listCount');
+    if (cnt) cnt.textContent = TICKETS.length ? '(' + TICKETS.length + ')' : '';
+    if (!TICKETS.length) {
+      box.innerHTML = '<div class="empty-box" style="padding:20px">還沒有工單</div>';
+      return;
+    }
+    box.innerHTML = TICKETS.map(function (t) {
+      var st = statusOf(t);
+      var on = t.id === CURRENT ? ' on' : '';
+      return '<div class="tk-item' + on + '" data-tk="' + esc(t.id) + '">' +
+        '<div class="tk-title">' + esc(t.title) + '</div>' +
+        '<div class="tk-meta">' +
+        '<span class="st ' + st + '">' + statusLabel(st) + '</span>' +
+        '<span>' + fmt(t.lastAt || t.at) + '</span>' +
+        (t.replyCount ? '<span>' + t.replyCount + ' 條回覆</span>' : '') +
+        '</div></div>';
+    }).join('');
+
+    box.querySelectorAll('.tk-item').forEach(function (n) {
+      n.onclick = function () { openDetail(n.getAttribute('data-tk')); };
+    });
+  }
+
+  function openDetail(id) {
+    var t = TICKETS.filter(function (x) { return x.id === id; })[0];
+    if (!t) return;
+    CURRENT = id;
+    renderList();
+    showView('detail');
+
+    el('dTitle').textContent = t.title;
+    el('dSub').textContent = '提交於 ' + fmt(t.at) +
+      (t.anonymous ? ' · 匿名提交' : '') +
+      (t.contact ? ' · 聯絡方式：' + t.contact : '');
+
+    // 第一条是工单正文，之后是回复
+    var html = '<div class="msg user">' +
+      '<div class="ava">我</div>' +
+      '<div><div class="who">我 · ' + fmt(t.at) + '</div>' +
+      '<div class="bubble">' + esc(t.body) + '</div></div></div>';
+
+    (t.replies || []).forEach(function (r) {
+      var isAdmin = r.by === 'admin';
+      html += '<div class="msg ' + (isAdmin ? 'admin' : 'user') + '">' +
+        '<div class="ava">' + (isAdmin ? '管' : '我') + '</div>' +
+        '<div><div class="who">' + (isAdmin ? '管理員' : '我') + ' · ' + fmt(r.at) + '</div>' +
+        '<div class="bubble">' + esc(r.text) + '</div></div></div>';
+    });
+
+    el('dMsgs').innerHTML = html;
+    el('replyText').value = '';
+    el('replyMsg').textContent = '';
+    el('replyMsg').className = 'msg-line';
+  }
+
+  function openNew() {
+    if (!LOGGED) { showView('login'); return; }
+    CURRENT = null;
+    renderList();
+    showView('new');
+    el('newTitle').value = '';
+    el('newBody').value = '';
+    el('newContact').value = '';
+    el('newAnon').checked = false;
+    el('newMsg').textContent = '';
+    el('newMsg').className = 'msg-line';
+    el('newTitle').focus();
+  }
+
+  function loadTickets() {
+    return fetch('/api/my/notifications', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        LOGGED = !!(j && j.me && j.me.loggedIn);
+        TICKETS = (j && j.tickets) || [];
+        // 新的在前
+        TICKETS.sort(function (a, b) {
+          return (Number(b.lastAt || b.at)) - (Number(a.lastAt || a.at));
+        });
+        renderList();
+        if (!TICKETS.length) showView('empty');
+      })
+      .catch(function () {
+        el('ticketList').innerHTML = '<div class="empty-box" style="padding:20px">載入失敗，請重新整理重試</div>';
+      });
+  }
+
+  /* ---------- 提交新工单 ---------- */
+  el('btnNew').onclick = openNew;
+  el('btnCancelNew').onclick = function () {
+    showView(TICKETS.length ? 'detail' : 'empty');
+    if (TICKETS.length && CURRENT) openDetail(CURRENT);
+  };
+
+  el('btnSubmit').onclick = function () {
+    var btn = el('btnSubmit');
+    var m = el('newMsg');
+    var title = el('newTitle').value.trim();
+    var body = el('newBody').value.trim();
+    var contact = el('newContact').value.trim();
+    var anon = el('newAnon').checked;
+
+    if (!title || !body) {
+      m.textContent = '標題和正文都要填';
+      m.className = 'msg-line err';
+      return;
+    }
+
+    btn.disabled = true;
+    m.textContent = '正在提交…';
+    m.className = 'msg-line';
+
+    fetch('/api/ticket', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({
+        title: title,
+        body: body,
+        contact: contact,
+        site: el('newSite') ? el('newSite').value : '',
+        elapsedMs: Date.now() - START,
+        anonymous: anon
+      })
+    })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (j) {
+        btn.disabled = false;
+        if (j && j.ok) {
+          m.textContent = '提交成功' + (j.id ? ' · 工單號 ' + j.id : '');
+          m.className = 'msg-line ok';
+          setTimeout(function () {
+            loadTickets().then(function () {
+              if (j.id) openDetail(j.id);
+              else if (TICKETS.length) openDetail(TICKETS[0].id);
+            });
+          }, 700);
+        } else {
+          m.textContent = (j && j.message) || '提交失敗';
+          m.className = 'msg-line err';
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        m.textContent = '網路錯誤，請重試';
+        m.className = 'msg-line err';
+      });
+  };
+
+  /* ---------- 回复工单 ---------- */
+  el('btnReply').onclick = function () {
+    if (!CURRENT) return;
+    var btn = el('btnReply');
+    var m = el('replyMsg');
+    var text = el('replyText').value.trim();
+    if (!text) {
+      m.textContent = '請輸入輸入內容';
+      m.className = 'msg-line err';
+      return;
+    }
+    btn.disabled = true;
+    m.textContent = '正在發送…';
+    m.className = 'msg-line';
+
+    fetch('/api/ticket/reply', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ id: CURRENT, text: text })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        btn.disabled = false;
+        if (j && j.ok) {
+          el('replyText').value = '';
+          m.textContent = '';
+          m.className = 'msg-line';
+          loadTickets().then(function () { openDetail(CURRENT); });
+        } else {
+          m.textContent = (j && j.message) || '發送失败';
+          m.className = 'msg-line err';
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        m.textContent = '網路錯誤';
+        m.className = 'msg-line err';
+      });
+  };
+
+  /* ---------- 启动 ---------- */
+  loadTickets().then(function () {
+    if (!LOGGED) {
+      showView('login');
+      el('btnNew').disabled = false;   // 允许点，点了会提示去登录
+    } else if (TICKETS.length) {
+      openDetail(TICKETS[0].id);
+    } else {
+      showView('empty');
+    }
+  });
+})();
+</script>
+  <script src="/status.js" defer></script>
+<p style="text-align:center;font-size:12px;margin:16px 0"><a href="/zh_cn/tickets/?lang=zh" style="color:#7fa893;text-decoration:none">簡體中文</a></p>
+</body>
+</html>
