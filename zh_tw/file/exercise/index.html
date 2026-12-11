@@ -5,7 +5,7 @@
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <!--[if lt IE 11]><script src="/legacy-polyfill.js"></script><![endif]-->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script>/* 主題固定為「原生安卓」；舊的亮色 / 暗色已下線，舊值一律當成 android，避免閃色 */(function(){document.documentElement.setAttribute('data-theme','android');})();</script>
+<script>/* 主题固定为「原生安卓」；旧的亮色 / 暗色已下线，老值一律当成 android，避免闪色 */(function(){document.documentElement.setAttribute('data-theme','android');})();</script>
 <script>/* 老浏览器（IE 等）缺少 fetch / Promise，页面里的联网功能会一个个抛错。
    这里统一拦一道：给出一次提示，并把 fetch 换成永远 reject 的桩，
    让各页面自己的 .catch 正常走错误分支，而不是抛 ReferenceError 炸掉整段脚本。 */
@@ -64,7 +64,7 @@
   }
   .sub { text-align: center; color: #7fa893; font-size: 12px; letter-spacing: 1px; margin-bottom: 26px; }
 
-  /* ---------- 選擇區 ---------- */
+  /* ---------- 选择区 ---------- */
   .pick {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px;
     padding: 18px; margin-bottom: 20px;
@@ -79,7 +79,7 @@
   .pick select:focus { outline: none; border-color: rgba(0, 255, 140, 0.6); }
   .pick .hint { font-size: 10.5px; color: #5d7a6c; margin-top: 5px; line-height: 1.5; }
 
-  /* ---------- 檔案列表 ---------- */
+  /* ---------- 文件列表 ---------- */
   .card {
     border: 1px solid rgba(0, 255, 140, 0.25); border-radius: 14px;
     background: rgba(10, 18, 14, 0.85); padding: 16px 18px;
@@ -148,20 +148,19 @@
 <body>
   <div class="top">
     <h1>習題</h1>
-    <p class="sub">按版本 · 年級 · 章節查詢同步練習與章末複習題</p>
+    <p class="sub">七年級上冊 · 按科目與章節查詢同步練習與參考答案</p>
 
     <div class="pick">
       <div>
-        <label for="selGrade">年級</label>
-        <select id="selGrade">
-          <option value="7">七年級</option>
-        </select>
+        <label for="selSubject">科目</label>
+        <select id="selSubject"></select>
       </div>
       <div>
-        <label for="selVer">版本</label>
-        <select id="selVer">
-          <option value="suke">蘇科版</option>
+        <label for="selType">專項分類</label>
+        <select id="selType">
+          <option value="normal" selected>普通</option>
         </select>
+        <div class="hint">普通：按章節順序的同步練習</div>
       </div>
       <div class="pick-ch">
         <label for="selCh">章節</label>
@@ -173,7 +172,7 @@
     </div>
 
     <div class="card">
-      <h2><span class="bar"></span><span id="cardTitle">檔案</span><span class="cnt" id="cardCnt"></span></h2>
+      <h2><span class="bar"></span><span id="cardTitle">文件</span><span class="cnt" id="cardCnt"></span></h2>
       <div id="fileList"><div class="empty">請先選擇章節</div></div>
     </div>
 
@@ -191,14 +190,40 @@
 (function () {
   'use strict';
 
-  // 習題資料（檔案在 /assets/exercise/suke7-up/）
-  var DATA = [{"no":1,"name":"數學與我們同行","sections":[{"no":"1.1","title":"數學與我們同行","file":"ch1-1-sync.docx"},{"no":"1.2","title":"活動思考","file":"ch1-2-sync.docx"},{"no":"1.3","title":"交流表達","file":"ch1-3-sync.docx"}],"review":"ch1-review.docx","test":"ch1-test.docx","activity":"ch1-activity.docx"},{"no":2,"name":"有理數","sections":[{"no":"2.1","title":"正數與負數","file":"ch2-1-sync.docx"},{"no":"2.2","title":"有理數與無理數","file":"ch2-2-sync.docx"},{"no":"2.3","title":"數軸","file":"ch2-3-sync.docx"},{"no":"2.4","title":"絕對值與相反數","file":"ch2-4-sync.docx"},{"no":"2.5","title":"有理數的加法與減法","file":"ch2-5-sync.docx"},{"no":"2.6","title":"有理數的乘法與除法","file":"ch2-6-sync.docx"},{"no":"2.7","title":"有理數的乘方","file":"ch2-7-sync.docx"},{"no":"2.8","title":"有理數的混合運算","file":"ch2-8-sync.docx"}],"review":"ch2-review.docx","test":"ch2-test.docx","activity":"ch2-activity.docx"},{"no":3,"name":"代數式","sections":[{"no":"3.1","title":"字母表示數","file":"ch3-1-sync.docx"},{"no":"3.2","title":"代數式","file":"ch3-2-sync.docx"},{"no":"3.3","title":"代數式的值","file":"ch3-3-sync.docx"},{"no":"3.4","title":"合併同類項","file":"ch3-4-sync.docx"},{"no":"3.5","title":"去括號","file":"ch3-5-sync.docx"},{"no":"3.6","title":"整式的加減","file":"ch3-6-sync.docx"}],"review":"ch3-review.docx","test":"ch3-test.docx","activity":"ch3-activity.docx"},{"no":4,"name":"一元一次方程","sections":[{"no":"4.1","title":"從問題到方程","file":"ch4-1-sync.docx"},{"no":"4.2","title":"解一元一次方程","file":"ch4-2-sync.docx"},{"no":"4.3","title":"用一元一次方程解決問題","file":"ch4-3-sync.docx"}],"review":"ch4-review.docx","test":"ch4-test.docx","activity":"ch4-activity.docx"},{"no":5,"name":"走進幾何世界","sections":[{"no":"5.1","title":"豐富的圖形世界","file":"ch5-1-sync.docx"},{"no":"5.2","title":"圖形的運動","file":"ch5-2-sync.docx"},{"no":"5.3","title":"展開與摺疊","file":"ch5-3-sync.docx"},{"no":"5.4","title":"主檢視、左檢視、俯檢視","file":"ch5-4-sync.docx"}],"review":"ch5-review.docx","test":"ch5-test.docx","activity":"ch5-activity.docx"},{"no":6,"name":"平面圖形的初步認識","sections":[{"no":"6.1","title":"直線、射線、線段","file":"ch6-1-sync.docx"},{"no":"6.2","title":"角","file":"ch6-2-sync.docx"},{"no":"6.3","title":"相交線","file":"ch6-3-sync.docx"},{"no":"6.4","title":"平行線","file":"ch6-4-sync.docx"},{"no":"6.5","title":"多邊形","file":"ch6-5-sync.docx"}],"review":"ch6-review.docx","test":"ch6-test.docx","activity":"ch6-activity.docx"}];
-  var BASE = '/assets/exercise/suke7-up/';
+  /* ===== 科目数据 =====
+   * 每个科目一个目录：/assets/exercise/<dir>/
+   * 条目结构：{ title, kind, file, answer }
+   *   kind: sync 同步练习 / review 章末复习 / test 章节测试
+   *         / activity 数学活动 / exam 期中期末
+   */
+  var SUBJECTS = [{"id":"math-suke","name":"数学 · 苏科版","dir":"math-suke7-up","chapters":[{"no":1,"name":"数学与我们同行","special":false,"items":[{"title":"数学与我们同行","kind":"sync","file":"1-1-01-sync.docx","answer":"1-1-01-sync-ans.docx"},{"title":"活动思考","kind":"sync","file":"1-2-02-sync.docx","answer":"1-2-02-sync-ans.docx"},{"title":"交流表达","kind":"sync","file":"1-3-03-sync.docx","answer":"1-3-03-sync-ans.docx"}]},{"no":2,"name":"正数与负数","special":false,"items":[{"title":"正数与负数","kind":"sync","file":"2-1-01-sync.docx","answer":"2-1-01-sync-ans.docx"},{"title":"有理数与无理数","kind":"sync","file":"2-2-02-sync.docx","answer":"2-2-02-sync-ans.docx"},{"title":"数轴","kind":"sync","file":"2-3-03-sync.docx","answer":"2-3-03-sync-ans.docx"},{"title":"绝对值与相反数","kind":"sync","file":"2-4-04-sync.docx","answer":"2-4-04-sync-ans.docx"},{"title":"有理数的加法与减法","kind":"sync","file":"2-5-05-sync.docx","answer":"2-5-05-sync-ans.docx"},{"title":"有理数的乘法与除法","kind":"sync","file":"2-6-06-sync.docx","answer":"2-6-06-sync-ans.docx"},{"title":"有理数的乘方","kind":"sync","file":"2-7-07-sync.docx","answer":"2-7-07-sync-ans.docx"},{"title":"有理数的混合运算","kind":"sync","file":"2-8-08-sync.docx","answer":"2-8-08-sync-ans.docx"}]},{"no":3,"name":"字母表示数","special":false,"items":[{"title":"字母表示数","kind":"sync","file":"3-1-01-sync.docx","answer":"3-1-01-sync-ans.docx"},{"title":"代数式","kind":"sync","file":"3-2-02-sync.docx","answer":"3-2-02-sync-ans.docx"},{"title":"代数式的值","kind":"sync","file":"3-3-03-sync.docx","answer":"3-3-03-sync-ans.docx"},{"title":"合并同类项","kind":"sync","file":"3-4-04-sync.docx","answer":"3-4-04-sync-ans.docx"},{"title":"去括号","kind":"sync","file":"3-5-05-sync.docx","answer":"3-5-05-sync-ans.docx"},{"title":"整式的加减","kind":"sync","file":"3-6-06-sync.docx","answer":"3-6-06-sync-ans.docx"}]},{"no":4,"name":"从问题到方程","special":false,"items":[{"title":"从问题到方程","kind":"sync","file":"4-1-01-sync.docx","answer":"4-1-01-sync-ans.docx"},{"title":"解一元一次方程","kind":"sync","file":"4-2-02-sync.docx","answer":"4-2-02-sync-ans.docx"},{"title":"用一元一次方程解决问题","kind":"sync","file":"4-3-03-sync.docx","answer":"4-3-03-sync-ans.docx"}]},{"no":5,"name":"丰富的图形世界","special":false,"items":[{"title":"丰富的图形世界","kind":"sync","file":"5-1-01-sync.docx","answer":"5-1-01-sync-ans.docx"},{"title":"图形的运动","kind":"sync","file":"5-2-02-sync.docx","answer":"5-2-02-sync-ans.docx"},{"title":"展开与折叠","kind":"sync","file":"5-3-03-sync.docx","answer":"5-3-03-sync-ans.docx"},{"title":"主视图、左视图、俯视图","kind":"sync","file":"5-4-04-sync.docx","answer":"5-4-04-sync-ans.docx"}]},{"no":6,"name":"直线、射线、线段","special":false,"items":[{"title":"直线、射线、线段","kind":"sync","file":"6-1-01-sync.docx","answer":"6-1-01-sync-ans.docx"},{"title":"角","kind":"sync","file":"6-2-02-sync.docx","answer":"6-2-02-sync-ans.docx"},{"title":"相交线","kind":"sync","file":"6-3-03-sync.docx","answer":"6-3-03-sync-ans.docx"},{"title":"平行线","kind":"sync","file":"6-4-04-sync.docx","answer":"6-4-04-sync-ans.docx"},{"title":"多边形","kind":"sync","file":"6-5-05-sync.docx","answer":"6-5-05-sync-ans.docx"}]},{"no":900,"name":"期中测试","special":true,"items":[{"title":"期中测试","kind":"exam","file":"mid-01-exam.docx","answer":"mid-01-exam-ans.docx"}]},{"no":999,"name":"期末测试","special":true,"items":[{"title":"期末测试","kind":"exam","file":"final-01-exam.docx","answer":"final-01-exam-ans.docx"}]}]},{"id":"math-bnu","name":"数学 · 北师大版","dir":"math-bnu7-up","chapters":[{"no":1,"name":"生活中的立体图形","special":false,"items":[{"title":"生活中的立体图形","kind":"sync","file":"1-1-01-sync.docx","answer":"1-1-01-sync-ans.docx"},{"title":"从立体图形到平面图形","kind":"sync","file":"1-2-02-sync.docx","answer":"1-2-02-sync-ans.docx"}]},{"no":2,"name":"认识有理数","special":false,"items":[{"title":"认识有理数","kind":"sync","file":"2-1-01-sync.docx","answer":"2-1-01-sync-ans.docx"},{"title":"有理数的加减运算","kind":"sync","file":"2-2-02-sync.docx","answer":"2-2-02-sync-ans.docx"},{"title":"有理数的乘除运算","kind":"sync","file":"2-3-03-sync.docx","answer":"2-3-03-sync-ans.docx"},{"title":"有理数的乘方","kind":"sync","file":"2-4-04-sync.docx","answer":"2-4-04-sync-ans.docx"},{"title":"有理数的混合运算","kind":"sync","file":"2-5-05-sync.docx","answer":"2-5-05-sync-ans.docx"}]},{"no":3,"name":"代数式","special":false,"items":[{"title":"代数式","kind":"sync","file":"3-1-01-sync.docx","answer":"3-1-01-sync-ans.docx"},{"title":"整式的加减","kind":"sync","file":"3-2-02-sync.docx","answer":"3-2-02-sync-ans.docx"},{"title":"探索与表达规律","kind":"sync","file":"3-3-03-sync.docx","answer":"3-3-03-sync-ans.docx"}]},{"no":4,"name":"线段、射线、直线","special":false,"items":[{"title":"线段、射线、直线","kind":"sync","file":"4-1-01-sync.docx","answer":"4-1-01-sync-ans.docx"},{"title":"角","kind":"sync","file":"4-2-02-sync.docx","answer":"4-2-02-sync-ans.docx"},{"title":"多边形和圆的初步认识","kind":"sync","file":"4-3-03-sync.docx","answer":"4-3-03-sync-ans.docx"}]},{"no":5,"name":"认识方程","special":false,"items":[{"title":"认识方程","kind":"sync","file":"5-1-01-sync.docx","answer":"5-1-01-sync-ans.docx"},{"title":"一元一次方程的解法","kind":"sync","file":"5-2-02-sync.docx","answer":"5-2-02-sync-ans.docx"},{"title":"一元一次方程的应用","kind":"sync","file":"5-3-03-sync.docx","answer":"5-3-03-sync-ans.docx"}]},{"no":6,"name":"丰富的数据世界","special":false,"items":[{"title":"丰富的数据世界","kind":"sync","file":"6-1-01-sync.docx","answer":"6-1-01-sync-ans.docx"},{"title":"数据的收集","kind":"sync","file":"6-2-02-sync.docx","answer":"6-2-02-sync-ans.docx"},{"title":"数据的表示","kind":"sync","file":"6-3-03-sync.docx","answer":"6-3-03-sync-ans.docx"}]},{"no":900,"name":"期中测试","special":true,"items":[{"title":"期中测试","kind":"exam","file":"mid-01-exam.docx","answer":"mid-01-exam-ans.docx"}]},{"no":999,"name":"期末测试","special":true,"items":[{"title":"期末测试","kind":"exam","file":"final-01-exam.docx","answer":"final-01-exam-ans.docx"}]}]},{"id":"en-cn","name":"英语 · 人教版","dir":"en-cn7-up","chapters":[{"no":0,"name":"Starter 预备单元","special":false,"items":[{"title":"Hello","kind":"sync","file":"S1-01-sync.docx","answer":"S1-01-sync-ans.docx"},{"title":"Keep Tidy","kind":"sync","file":"S2-02-sync.docx","answer":"S2-02-sync-ans.docx"},{"title":"Welcome","kind":"sync","file":"S3-03-sync.docx","answer":"S3-03-sync-ans.docx"}]},{"no":1,"name":"You and Me","special":false,"items":[{"title":"You and Me","kind":"sync","file":"U1-01-sync.docx","answer":"U1-01-sync-ans.docx"}]},{"no":2,"name":"We're Family","special":false,"items":[{"title":"We're Family","kind":"sync","file":"U2-01-sync.docx","answer":"U2-01-sync-ans.docx"}]},{"no":3,"name":"My School","special":false,"items":[{"title":"My School","kind":"sync","file":"U3-01-sync.docx","answer":"U3-01-sync-ans.docx"}]},{"no":4,"name":"My Favourite Subject","special":false,"items":[{"title":"My Favourite Subject","kind":"sync","file":"U4-01-sync.docx","answer":"U4-01-sync-ans.docx"}]},{"no":5,"name":"Fun Clubs","special":false,"items":[{"title":"Fun Clubs","kind":"sync","file":"U5-01-sync.docx","answer":"U5-01-sync-ans.docx"}]},{"no":6,"name":"A Day in the Life","special":false,"items":[{"title":"A Day in the Life","kind":"sync","file":"U6-01-sync.docx","answer":"U6-01-sync-ans.docx"}]},{"no":7,"name":"Happy Birthday","special":false,"items":[{"title":"Happy Birthday","kind":"sync","file":"U7-01-sync.docx","answer":"U7-01-sync-ans.docx"}]},{"no":900,"name":"期中测试","special":true,"items":[{"title":"期中测试","kind":"exam","file":"mid-01-exam.docx","answer":"mid-01-exam-ans.docx"}]},{"no":999,"name":"期末测试","special":true,"items":[{"title":"期末测试","kind":"exam","file":"final-01-exam.docx","answer":"final-01-exam-ans.docx"}]}]},{"id":"en-yl","name":"英语 · 译林版","dir":"en-yl7-up","chapters":[{"no":1,"name":"This is me","special":false,"items":[{"title":"This is me","kind":"sync","file":"U1-01-sync.docx","answer":"U1-01-sync-ans.docx"}]},{"no":2,"name":"Hobbies","special":false,"items":[{"title":"Hobbies","kind":"sync","file":"U2-01-sync.docx","answer":"U2-01-sync-ans.docx"}]},{"no":3,"name":"Welcome to our school","special":false,"items":[{"title":"Welcome to our school","kind":"sync","file":"U3-01-sync.docx","answer":"U3-01-sync-ans.docx"}]},{"no":4,"name":"School day","special":false,"items":[{"title":"School day","kind":"sync","file":"U4-01-sync.docx","answer":"U4-01-sync-ans.docx"}]},{"no":5,"name":"A healthy lifestyle","special":false,"items":[{"title":"A healthy lifestyle","kind":"sync","file":"U5-01-sync.docx","answer":"U5-01-sync-ans.docx"}]},{"no":6,"name":"My clothes my style","special":false,"items":[{"title":"My clothes my style","kind":"sync","file":"U6-01-sync.docx","answer":"U6-01-sync-ans.docx"}]},{"no":7,"name":"Be wise with money","special":false,"items":[{"title":"Be wise with money","kind":"sync","file":"U7-01-sync.docx","answer":"U7-01-sync-ans.docx"}]},{"no":8,"name":"Lets celebrate","special":false,"items":[{"title":"Lets celebrate","kind":"sync","file":"U8-01-sync.docx","answer":"U8-01-sync-ans.docx"}]},{"no":900,"name":"期中测试","special":true,"items":[{"title":"期中测试","kind":"exam","file":"mid-01-exam.docx","answer":"mid-01-exam-ans.docx"}]},{"no":999,"name":"期末测试","special":true,"items":[{"title":"期末测试","kind":"exam","file":"final-01-exam.docx","answer":"final-01-exam-ans.docx"}]}]},{"id":"ch-cn","name":"语文 · 人教版","dir":"ch-cn7-up","chapters":[{"no":1,"name":"四季美景","special":false,"items":[{"title":"四季美景","kind":"sync","file":"U1-01-sync.docx","answer":"U1-01-sync-ans.docx"}]},{"no":2,"name":"至爱亲情","special":false,"items":[{"title":"至爱亲情","kind":"sync","file":"U2-01-sync.docx","answer":"U2-01-sync-ans.docx"}]},{"no":3,"name":"学习生活","special":false,"items":[{"title":"学习生活","kind":"sync","file":"U3-01-sync.docx","answer":"U3-01-sync-ans.docx"}]},{"no":4,"name":"人生之舟","special":false,"items":[{"title":"人生之舟","kind":"sync","file":"U4-01-sync.docx","answer":"U4-01-sync-ans.docx"}]},{"no":5,"name":"人与动物","special":false,"items":[{"title":"人与动物","kind":"sync","file":"U5-01-sync.docx","answer":"U5-01-sync-ans.docx"}]},{"no":6,"name":"想象之翼","special":false,"items":[{"title":"想象之翼","kind":"sync","file":"U6-01-sync.docx","answer":"U6-01-sync-ans.docx"}]},{"no":900,"name":"期中测试","special":true,"items":[{"title":"期中测试","kind":"exam","file":"mid-01-exam.docx","answer":"mid-01-exam-ans.docx"}]},{"no":999,"name":"期末测试","special":true,"items":[{"title":"期末测试","kind":"exam","file":"final-01-exam.docx","answer":"final-01-exam-ans.docx"}]}]}];
 
+  var BASE_PREFIX = '/assets/exercise/';
+
+  /* 各科目章节的称呼：数学叫「章」，英语/语文叫「单元」 */
+  var UNIT_WORD = {
+    'math-suke': '章', 'math-bnu': '章',
+    'en-cn': '單元', 'en-yl': '單元', 'ch-cn': '單元'
+  };
+
+  /** 章节在下拉框里显示成什么 */
+  function chapterLabel(subj, c) {
+    // Starter 预备单元、期中期末：直接用名字，不加编号
+    if (c.special || Number(c.no) === 0) return c.name;
+    var w = UNIT_WORD[subj.id] || '章';
+    return '第 ' + c.no + ' ' + w + ' · ' + c.name;
+  }
+
+  var selSubject = document.getElementById('selSubject');
   var selCh = document.getElementById('selCh');
   var listEl = document.getElementById('fileList');
   var titleEl = document.getElementById('cardTitle');
   var cntEl = document.getElementById('cardCnt');
+
+  var KIND_LABEL = {
+    sync: '同步练习', review: '章末复习', test: '章节测试',
+    activity: '数学活动', exam: '综合测试'
+  };
 
   function esc(s) {
     return String(s == null ? '' : s)
@@ -206,42 +231,108 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  DATA.forEach(function (c) {
-    var o = document.createElement('option');
-    o.value = String(c.no);
-    o.textContent = '第 ' + c.no + ' 章 · ' + c.name;
-    selCh.appendChild(o);
-  });
+  var selType = document.getElementById('selType');
+
+  /** 当前选中的科目对象 */
+  function currentSubject() {
+    var id = selSubject ? selSubject.value : '';
+    for (var i = 0; i < SUBJECTS.length; i++) {
+      if (SUBJECTS[i].id === id) return SUBJECTS[i];
+    }
+    return SUBJECTS[0];
+  }
+
+  /* 專項分類。
+   * 目前只有「普通」= 该科目的全部内容（章节 + 期中期末）。
+   * 以后要加「专题突破」这类，在这里补一项，并给条目加 type 字段。 */
+  var TYPES = {
+    normal: { name: '普通', accept: function () { return true; } }
+  };
+
+  /** 当前科目 + 当前分类下应该显示哪些章节 */
+  function chaptersOf() {
+    var subj = currentSubject();
+    var t = TYPES[selType ? selType.value : 'normal'] || TYPES.normal;
+    return (subj ? subj.chapters : []).filter(function (c) {
+      return t.accept(c);
+    });
+  }
+
+  /** 重建章节下拉框 */
+  function fillChapters() {
+    var list = chaptersOf();
+    selCh.innerHTML = '<option value="">請選擇…</option>';
+    list.forEach(function (c, i) {
+      var o = document.createElement('option');
+      o.value = String(c.no);
+      o.textContent = chapterLabel(currentSubject(), c);
+      selCh.appendChild(o);
+    });
+    render('');
+  }
+
+  /** 填充科目下拉框 */
+  function fillSubjects() {
+    if (!selSubject) return;
+    selSubject.innerHTML = SUBJECTS.map(function (s) {
+      return '<option value="' + esc(s.id) + '">' + esc(s.name) + '</option>';
+    }).join('');
+  }
 
   function render(chNo) {
-    var ch = DATA.filter(function (c) { return String(c.no) === String(chNo); })[0];
+    var subj = currentSubject();
+    var list = chaptersOf();
+    var ch = null;
+    for (var i = 0; i < list.length; i++) {
+      if (String(list[i].no) === String(chNo)) { ch = list[i]; break; }
+    }
     if (!ch) {
-      titleEl.textContent = '檔案';
+      titleEl.textContent = '文件';
       cntEl.textContent = '';
       listEl.innerHTML = '<div class="empty">請先選擇章節</div>';
       return;
     }
 
-    var rows = [];
-    ch.sections.forEach(function (s) {
-      rows.push({ no: s.no, title: s.title, file: s.file });
-    });
-    if (ch.review)   rows.push({ no: '章末', title: '章末複習題', file: ch.review });
-    if (ch.test)     rows.push({ no: '測試', title: '章節測試', file: ch.test });
-    if (ch.activity) rows.push({ no: '活動', title: '數學活動與綜合實踐', file: ch.activity });
+    var base = BASE_PREFIX + subj.dir + '/';
+    var rows = ch.items || [];
 
-    titleEl.textContent = '第 ' + ch.no + ' 章 · ' + ch.name;
+    titleEl.textContent = chapterLabel(subj, ch);
     cntEl.textContent = rows.length + ' 份';
 
     listEl.innerHTML = rows.map(function (r) {
+      var kindName = KIND_LABEL[r.kind] || '';
+      var ansBtn = r.answer
+        ? '<a href="' + base + esc(r.answer) + '" download style="margin-left:10px;opacity:.8">答案</a>'
+        : '';
       return '<div class="sec">' +
-        '<div class="t"><span class="no">' + esc(r.no) + '</span>' + esc(r.title) + '</div>' +
-        '<div class="acts"><a href="' + BASE + esc(r.file) + '" download>下載</a></div>' +
-        '</div>';
+        '<div class="t"><span class="no">' + esc(kindName) + '</span>' + esc(r.title) + '</div>' +
+        '<div class="acts">' +
+        '<a href="' + base + esc(r.file) + '" download>下載</a>' +
+        ansBtn +
+        '</div></div>';
     }).join('');
+
+    if (!rows.length) {
+      listEl.innerHTML = '<div class="empty">這個章節還沒有文件</div>';
+    }
   }
 
+  fillSubjects();
+
+  // 科目切换 → 重建章节
+  if (selSubject) {
+    selSubject.addEventListener('change', function () {
+      fillChapters();
+    });
+  }
+
+  fillChapters();
+
   selCh.addEventListener('change', function () { render(this.value); });
+
+  if (selType) {
+    selType.addEventListener('change', function () { fillChapters(this.value); });
+  }
 })();
 </script>
   <script src="/status.js" defer></script>
