@@ -26,7 +26,7 @@
       'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;padding:10px 14px;' +
       'background:#fff8e1;color:#6b4a00;border-top:1px solid #b26a00;' +
       'font:13px/1.6 "Microsoft YaHei",sans-serif;text-align:center');
-    b.textContent = '你的浏览器版本过旧，登录、公告等功能可能无法使用。建议升级到新版 Chrome、Edge 或 Firefox。';
+    b.textContent = 'Your browser is outdated. Some features may not work. Please upgrade to a recent Chrome, Edge or Firefox.';
     document.body.appendChild(b);
   }
   if (document.body) showBanner();
@@ -159,8 +159,9 @@
         <label for="selType">Category</label>
         <select id="selType">
           <option value="normal" selected>General</option>
+          <option value="answer">Answers</option>
         </select>
-        <div class="hint">General: chapter-by-chapter worksheets</div>
+        <div class="hint" id="typeHint">General: chapter-by-chapter worksheets</div>
       </div>
       <div class="pick-ch">
         <label for="selCh">Chapter</label>
@@ -190,23 +191,23 @@
 (function () {
   'use strict';
 
-  /* ===== 科目数据 =====
-   * 每个科目一个目录：/assets/exercise/<dir>/
-   * 条目结构：{ title, kind, file, answer }
-   *   kind: sync 同步练习 / review 章末复习 / test 章节测试
-   *         / activity 数学活动 / exam 期中期末
+  /* ===== Subject data =====
+   * One directory per subject: /assets/exercise/<dir>/
+   * Item shape: { title, kind, file, answer }
+   *   kind: sync worksheet / review chapter review / test chapter test
+   *         / activity maths activity / exam midterm or final
    */
   var SUBJECTS = [{"id":"math-suke","name":"Math · Suke","dir":"math-suke7-up","chapters":[{"no":1,"name":"数学与我们同行","special":false,"items":[{"title":"数学与我们同行","kind":"sync","file":"1-1-01-sync.docx","answer":"1-1-01-sync-ans.docx"},{"title":"活动思考","kind":"sync","file":"1-2-02-sync.docx","answer":"1-2-02-sync-ans.docx"},{"title":"交流表达","kind":"sync","file":"1-3-03-sync.docx","answer":"1-3-03-sync-ans.docx"}]},{"no":2,"name":"正数与负数","special":false,"items":[{"title":"正数与负数","kind":"sync","file":"2-1-01-sync.docx","answer":"2-1-01-sync-ans.docx"},{"title":"有理数与无理数","kind":"sync","file":"2-2-02-sync.docx","answer":"2-2-02-sync-ans.docx"},{"title":"数轴","kind":"sync","file":"2-3-03-sync.docx","answer":"2-3-03-sync-ans.docx"},{"title":"绝对值与相反数","kind":"sync","file":"2-4-04-sync.docx","answer":"2-4-04-sync-ans.docx"},{"title":"有理数的加法与减法","kind":"sync","file":"2-5-05-sync.docx","answer":"2-5-05-sync-ans.docx"},{"title":"有理数的乘法与除法","kind":"sync","file":"2-6-06-sync.docx","answer":"2-6-06-sync-ans.docx"},{"title":"有理数的乘方","kind":"sync","file":"2-7-07-sync.docx","answer":"2-7-07-sync-ans.docx"},{"title":"有理数的混合运算","kind":"sync","file":"2-8-08-sync.docx","answer":"2-8-08-sync-ans.docx"}]},{"no":3,"name":"字母表示数","special":false,"items":[{"title":"字母表示数","kind":"sync","file":"3-1-01-sync.docx","answer":"3-1-01-sync-ans.docx"},{"title":"代数式","kind":"sync","file":"3-2-02-sync.docx","answer":"3-2-02-sync-ans.docx"},{"title":"代数式的值","kind":"sync","file":"3-3-03-sync.docx","answer":"3-3-03-sync-ans.docx"},{"title":"合并同类项","kind":"sync","file":"3-4-04-sync.docx","answer":"3-4-04-sync-ans.docx"},{"title":"去括号","kind":"sync","file":"3-5-05-sync.docx","answer":"3-5-05-sync-ans.docx"},{"title":"整式的加减","kind":"sync","file":"3-6-06-sync.docx","answer":"3-6-06-sync-ans.docx"}]},{"no":4,"name":"从问题到方程","special":false,"items":[{"title":"从问题到方程","kind":"sync","file":"4-1-01-sync.docx","answer":"4-1-01-sync-ans.docx"},{"title":"解一元一次方程","kind":"sync","file":"4-2-02-sync.docx","answer":"4-2-02-sync-ans.docx"},{"title":"用一元一次方程解决问题","kind":"sync","file":"4-3-03-sync.docx","answer":"4-3-03-sync-ans.docx"}]},{"no":5,"name":"丰富的图形世界","special":false,"items":[{"title":"丰富的图形世界","kind":"sync","file":"5-1-01-sync.docx","answer":"5-1-01-sync-ans.docx"},{"title":"图形的运动","kind":"sync","file":"5-2-02-sync.docx","answer":"5-2-02-sync-ans.docx"},{"title":"展开与折叠","kind":"sync","file":"5-3-03-sync.docx","answer":"5-3-03-sync-ans.docx"},{"title":"主视图、左视图、俯视图","kind":"sync","file":"5-4-04-sync.docx","answer":"5-4-04-sync-ans.docx"}]},{"no":6,"name":"直线、射线、线段","special":false,"items":[{"title":"直线、射线、线段","kind":"sync","file":"6-1-01-sync.docx","answer":"6-1-01-sync-ans.docx"},{"title":"角","kind":"sync","file":"6-2-02-sync.docx","answer":"6-2-02-sync-ans.docx"},{"title":"相交线","kind":"sync","file":"6-3-03-sync.docx","answer":"6-3-03-sync-ans.docx"},{"title":"平行线","kind":"sync","file":"6-4-04-sync.docx","answer":"6-4-04-sync-ans.docx"},{"title":"多边形","kind":"sync","file":"6-5-05-sync.docx","answer":"6-5-05-sync-ans.docx"}]},{"no":900,"name":"Midterm","special":true,"items":[{"title":"Midterm","kind":"exam","file":"mid-01-exam.docx","answer":"mid-01-exam-ans.docx"}]},{"no":999,"name":"Final","special":true,"items":[{"title":"Final","kind":"exam","file":"final-01-exam.docx","answer":"final-01-exam-ans.docx"}]}]},{"id":"math-bnu","name":"Math · BNU","dir":"math-bnu7-up","chapters":[{"no":1,"name":"生活中的立体图形","special":false,"items":[{"title":"生活中的立体图形","kind":"sync","file":"1-1-01-sync.docx","answer":"1-1-01-sync-ans.docx"},{"title":"从立体图形到平面图形","kind":"sync","file":"1-2-02-sync.docx","answer":"1-2-02-sync-ans.docx"}]},{"no":2,"name":"认识有理数","special":false,"items":[{"title":"认识有理数","kind":"sync","file":"2-1-01-sync.docx","answer":"2-1-01-sync-ans.docx"},{"title":"有理数的加减运算","kind":"sync","file":"2-2-02-sync.docx","answer":"2-2-02-sync-ans.docx"},{"title":"有理数的乘除运算","kind":"sync","file":"2-3-03-sync.docx","answer":"2-3-03-sync-ans.docx"},{"title":"有理数的乘方","kind":"sync","file":"2-4-04-sync.docx","answer":"2-4-04-sync-ans.docx"},{"title":"有理数的混合运算","kind":"sync","file":"2-5-05-sync.docx","answer":"2-5-05-sync-ans.docx"}]},{"no":3,"name":"代数式","special":false,"items":[{"title":"代数式","kind":"sync","file":"3-1-01-sync.docx","answer":"3-1-01-sync-ans.docx"},{"title":"整式的加减","kind":"sync","file":"3-2-02-sync.docx","answer":"3-2-02-sync-ans.docx"},{"title":"探索与表达规律","kind":"sync","file":"3-3-03-sync.docx","answer":"3-3-03-sync-ans.docx"}]},{"no":4,"name":"线段、射线、直线","special":false,"items":[{"title":"线段、射线、直线","kind":"sync","file":"4-1-01-sync.docx","answer":"4-1-01-sync-ans.docx"},{"title":"角","kind":"sync","file":"4-2-02-sync.docx","answer":"4-2-02-sync-ans.docx"},{"title":"多边形和圆的初步认识","kind":"sync","file":"4-3-03-sync.docx","answer":"4-3-03-sync-ans.docx"}]},{"no":5,"name":"认识方程","special":false,"items":[{"title":"认识方程","kind":"sync","file":"5-1-01-sync.docx","answer":"5-1-01-sync-ans.docx"},{"title":"一元一次方程的解法","kind":"sync","file":"5-2-02-sync.docx","answer":"5-2-02-sync-ans.docx"},{"title":"一元一次方程的应用","kind":"sync","file":"5-3-03-sync.docx","answer":"5-3-03-sync-ans.docx"}]},{"no":6,"name":"丰富的数据世界","special":false,"items":[{"title":"丰富的数据世界","kind":"sync","file":"6-1-01-sync.docx","answer":"6-1-01-sync-ans.docx"},{"title":"数据的收集","kind":"sync","file":"6-2-02-sync.docx","answer":"6-2-02-sync-ans.docx"},{"title":"数据的表示","kind":"sync","file":"6-3-03-sync.docx","answer":"6-3-03-sync-ans.docx"}]},{"no":900,"name":"Midterm","special":true,"items":[{"title":"Midterm","kind":"exam","file":"mid-01-exam.docx","answer":"mid-01-exam-ans.docx"}]},{"no":999,"name":"Final","special":true,"items":[{"title":"Final","kind":"exam","file":"final-01-exam.docx","answer":"final-01-exam-ans.docx"}]}]},{"id":"en-cn","name":"English · PEP","dir":"en-cn7-up","chapters":[{"no":0,"name":"Starter Units","special":false,"items":[{"title":"Hello","kind":"sync","file":"S1-01-sync.docx","answer":"S1-01-sync-ans.docx"},{"title":"Keep Tidy","kind":"sync","file":"S2-02-sync.docx","answer":"S2-02-sync-ans.docx"},{"title":"Welcome","kind":"sync","file":"S3-03-sync.docx","answer":"S3-03-sync-ans.docx"}]},{"no":1,"name":"You and Me","special":false,"items":[{"title":"You and Me","kind":"sync","file":"U1-01-sync.docx","answer":"U1-01-sync-ans.docx"}]},{"no":2,"name":"We're Family","special":false,"items":[{"title":"We're Family","kind":"sync","file":"U2-01-sync.docx","answer":"U2-01-sync-ans.docx"}]},{"no":3,"name":"My School","special":false,"items":[{"title":"My School","kind":"sync","file":"U3-01-sync.docx","answer":"U3-01-sync-ans.docx"}]},{"no":4,"name":"My Favourite Subject","special":false,"items":[{"title":"My Favourite Subject","kind":"sync","file":"U4-01-sync.docx","answer":"U4-01-sync-ans.docx"}]},{"no":5,"name":"Fun Clubs","special":false,"items":[{"title":"Fun Clubs","kind":"sync","file":"U5-01-sync.docx","answer":"U5-01-sync-ans.docx"}]},{"no":6,"name":"A Day in the Life","special":false,"items":[{"title":"A Day in the Life","kind":"sync","file":"U6-01-sync.docx","answer":"U6-01-sync-ans.docx"}]},{"no":7,"name":"Happy Birthday","special":false,"items":[{"title":"Happy Birthday","kind":"sync","file":"U7-01-sync.docx","answer":"U7-01-sync-ans.docx"}]},{"no":900,"name":"Midterm","special":true,"items":[{"title":"Midterm","kind":"exam","file":"mid-01-exam.docx","answer":"mid-01-exam-ans.docx"}]},{"no":999,"name":"Final","special":true,"items":[{"title":"Final","kind":"exam","file":"final-01-exam.docx","answer":"final-01-exam-ans.docx"}]}]},{"id":"en-yl","name":"English · Yilin","dir":"en-yl7-up","chapters":[{"no":1,"name":"This is me","special":false,"items":[{"title":"This is me","kind":"sync","file":"U1-01-sync.docx","answer":"U1-01-sync-ans.docx"}]},{"no":2,"name":"Hobbies","special":false,"items":[{"title":"Hobbies","kind":"sync","file":"U2-01-sync.docx","answer":"U2-01-sync-ans.docx"}]},{"no":3,"name":"Welcome to our school","special":false,"items":[{"title":"Welcome to our school","kind":"sync","file":"U3-01-sync.docx","answer":"U3-01-sync-ans.docx"}]},{"no":4,"name":"School day","special":false,"items":[{"title":"School day","kind":"sync","file":"U4-01-sync.docx","answer":"U4-01-sync-ans.docx"}]},{"no":5,"name":"A healthy lifestyle","special":false,"items":[{"title":"A healthy lifestyle","kind":"sync","file":"U5-01-sync.docx","answer":"U5-01-sync-ans.docx"}]},{"no":6,"name":"My clothes my style","special":false,"items":[{"title":"My clothes my style","kind":"sync","file":"U6-01-sync.docx","answer":"U6-01-sync-ans.docx"}]},{"no":7,"name":"Be wise with money","special":false,"items":[{"title":"Be wise with money","kind":"sync","file":"U7-01-sync.docx","answer":"U7-01-sync-ans.docx"}]},{"no":8,"name":"Lets celebrate","special":false,"items":[{"title":"Lets celebrate","kind":"sync","file":"U8-01-sync.docx","answer":"U8-01-sync-ans.docx"}]},{"no":900,"name":"Midterm","special":true,"items":[{"title":"Midterm","kind":"exam","file":"mid-01-exam.docx","answer":"mid-01-exam-ans.docx"}]},{"no":999,"name":"Final","special":true,"items":[{"title":"Final","kind":"exam","file":"final-01-exam.docx","answer":"final-01-exam-ans.docx"}]}]},{"id":"ch-cn","name":"Chinese · PEP","dir":"ch-cn7-up","chapters":[{"no":1,"name":"四季美景","special":false,"items":[{"title":"四季美景","kind":"sync","file":"U1-01-sync.docx","answer":"U1-01-sync-ans.docx"}]},{"no":2,"name":"至爱亲情","special":false,"items":[{"title":"至爱亲情","kind":"sync","file":"U2-01-sync.docx","answer":"U2-01-sync-ans.docx"}]},{"no":3,"name":"学习生活","special":false,"items":[{"title":"学习生活","kind":"sync","file":"U3-01-sync.docx","answer":"U3-01-sync-ans.docx"}]},{"no":4,"name":"人生之舟","special":false,"items":[{"title":"人生之舟","kind":"sync","file":"U4-01-sync.docx","answer":"U4-01-sync-ans.docx"}]},{"no":5,"name":"人与动物","special":false,"items":[{"title":"人与动物","kind":"sync","file":"U5-01-sync.docx","answer":"U5-01-sync-ans.docx"}]},{"no":6,"name":"想象之翼","special":false,"items":[{"title":"想象之翼","kind":"sync","file":"U6-01-sync.docx","answer":"U6-01-sync-ans.docx"}]},{"no":900,"name":"Midterm","special":true,"items":[{"title":"Midterm","kind":"exam","file":"mid-01-exam.docx","answer":"mid-01-exam-ans.docx"}]},{"no":999,"name":"Final","special":true,"items":[{"title":"Final","kind":"exam","file":"final-01-exam.docx","answer":"final-01-exam-ans.docx"}]}]}];
 
   var BASE_PREFIX = '/assets/exercise/';
 
-  /* 各科目章节的称呼：数学叫「章」，英语/语文叫「单元」 */
+  /* What a chapter is called per subject: 章 for maths, 单元 for English/Chinese */
   var UNIT_WORD = {
     'math-suke': 'Chapter', 'math-bnu': 'Chapter',
     'en-cn': 'Unit', 'en-yl': 'Unit', 'ch-cn': 'Unit'
   };
 
-  /** 章节在下拉框里显示成什么 */
+  /** How a chapter is labelled in the dropdown */
   function chapterLabel(subj, c) {
     // Starter 预备单元、期中期末：直接用名字，不加编号
     if (c.special || Number(c.no) === 0) return c.name;
@@ -221,8 +222,8 @@
   var cntEl = document.getElementById('cardCnt');
 
   var KIND_LABEL = {
-    sync: '同步练习', review: '章末复习', test: '章节测试',
-    activity: '数学活动', exam: '综合测试'
+    sync: 'Worksheet', review: 'Review', test: 'Test',
+    activity: 'Activity', exam: 'Exam'
   };
 
   function esc(s) {
@@ -242,14 +243,22 @@
     return SUBJECTS[0];
   }
 
-  /* 专项分类。
-   * 目前只有「普通」= 该科目的全部内容（章节 + 期中期末）。
-   * 以后要加「专题突破」这类，在这里补一项，并给条目加 type 字段。 */
+  /* Category.
+   *   normal = General: worksheets / review / tests (each row has an Answers button)
+   *   answer = Answers: answer keys only, so you can check your work
+   * Add another entry here when introducing a new category. */
   var TYPES = {
-    normal: { name: '普通', accept: function () { return true; } }
+    normal: { name: 'General', mode: 'question', accept: function () { return true; } },
+    answer: { name: 'Answers', mode: 'answer',   accept: function () { return true; } }
   };
 
-  /** 当前科目 + 当前分类下应该显示哪些章节 */
+  /** Display mode for the current category: question / answer */
+  function currentMode() {
+    var t = TYPES[selType ? selType.value : 'normal'] || TYPES.normal;
+    return t.mode || 'question';
+  }
+
+  /** Which chapters to show for the current subject and category */
   function chaptersOf() {
     var subj = currentSubject();
     var t = TYPES[selType ? selType.value : 'normal'] || TYPES.normal;
@@ -258,7 +267,7 @@
     });
   }
 
-  /** 重建章节下拉框 */
+  /** Rebuild the chapter dropdown */
   function fillChapters() {
     var list = chaptersOf();
     selCh.innerHTML = '<option value="">Select…</option>';
@@ -271,7 +280,7 @@
     render('');
   }
 
-  /** 填充科目下拉框 */
+  /** Populate the subject dropdown */
   function fillSubjects() {
     if (!selSubject) return;
     selSubject.innerHTML = SUBJECTS.map(function (s) {
@@ -295,22 +304,38 @@
 
     var base = BASE_PREFIX + subj.dir + '/';
     var rows = ch.items || [];
+    var mode = currentMode();
 
     titleEl.textContent = chapterLabel(subj, ch);
-    cntEl.textContent = rows.length + ' files';
+    cntEl.textContent = rows.length + (rows.length === 1 ? ' file' : ' files');
 
-    listEl.innerHTML = rows.map(function (r) {
-      var kindName = KIND_LABEL[r.kind] || '';
-      var ansBtn = r.answer
-        ? '<a href="' + base + esc(r.answer) + '" download style="margin-left:10px;opacity:.8">Answers</a>'
-        : '';
-      return '<div class="sec">' +
-        '<div class="t"><span class="no">' + esc(kindName) + '</span>' + esc(r.title) + '</div>' +
-        '<div class="acts">' +
-        '<a href="' + base + esc(r.file) + '" download>Download</a>' +
-        ansBtn +
-        '</div></div>';
-    }).join('');
+    if (mode === 'answer') {
+      // Answers mode: list answer files only, one click to download
+      listEl.innerHTML = rows.map(function (r) {
+        var kindName = KIND_LABEL[r.kind] || '';
+        var link = r.answer
+          ? '<a href="' + base + esc(r.answer) + '" download>View answers</a>'
+          : '<span style="opacity:.5">No answers</span>';
+        return '<div class="sec">' +
+          '<div class="t"><span class="no">' + esc(kindName) + '</span>' + esc(r.title) + '</div>' +
+          '<div class="acts">' + link + '</div>' +
+          '</div>';
+      }).join('');
+    } else {
+      // General mode: worksheet plus its answer link
+      listEl.innerHTML = rows.map(function (r) {
+        var kindName = KIND_LABEL[r.kind] || '';
+        var ansBtn = r.answer
+          ? '<a href="' + base + esc(r.answer) + '" download style="margin-left:10px;opacity:.8">Answers</a>'
+          : '';
+        return '<div class="sec">' +
+          '<div class="t"><span class="no">' + esc(kindName) + '</span>' + esc(r.title) + '</div>' +
+          '<div class="acts">' +
+          '<a href="' + base + esc(r.file) + '" download>Download</a>' +
+          ansBtn +
+          '</div></div>';
+      }).join('');
+    }
 
     if (!rows.length) {
       listEl.innerHTML = '<div class="empty">No files in this chapter yet</div>';
@@ -319,7 +344,7 @@
 
   fillSubjects();
 
-  // 科目切换 → 重建章节
+  // Subject change → rebuild chapters
   if (selSubject) {
     selSubject.addEventListener('change', function () {
       fillChapters();
@@ -330,8 +355,16 @@
 
   selCh.addEventListener('change', function () { render(this.value); });
 
+  var typeHint = document.getElementById('typeHint');
+  var TYPE_HINT = {
+    normal: 'General: chapter-by-chapter worksheets',
+    answer: 'Answers: answer keys only, handy for checking your work'
+  };
   if (selType) {
-    selType.addEventListener('change', function () { fillChapters(this.value); });
+    selType.addEventListener('change', function () {
+      if (typeHint) typeHint.textContent = TYPE_HINT[this.value] || '';
+      fillChapters(this.value);
+    });
   }
 })();
 </script>

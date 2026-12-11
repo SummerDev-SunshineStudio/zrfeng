@@ -159,8 +159,9 @@
         <label for="selType">专项分类</label>
         <select id="selType">
           <option value="normal" selected>普通</option>
+          <option value="answer">答案</option>
         </select>
-        <div class="hint">普通：按章节顺序的同步练习</div>
+        <div class="hint" id="typeHint">普通：按章节顺序的同步练习</div>
       </div>
       <div class="pick-ch">
         <label for="selCh">章节</label>
@@ -245,9 +246,20 @@
   /* 专项分类。
    * 目前只有「普通」= 该科目的全部内容（章节 + 期中期末）。
    * 以后要加「专题突破」这类，在这里补一项，并给条目加 type 字段。 */
+  /* 专项分类。
+   *   normal = 普通：同步练习 / 复习题 / 测试题（每条带「答案」按钮）
+   *   answer = 答案：只列答案文件，直接下载对答案
+   * 以后要加「专题突破」这类，在这里补一项即可。 */
   var TYPES = {
-    normal: { name: '普通', accept: function () { return true; } }
+    normal: { name: '普通', mode: 'question', accept: function () { return true; } },
+    answer: { name: '答案', mode: 'answer',   accept: function () { return true; } }
   };
+
+  /** 当前分类的显示模式：question（题目）/ answer（答案） */
+  function currentMode() {
+    var t = TYPES[selType ? selType.value : 'normal'] || TYPES.normal;
+    return t.mode || 'question';
+  }
 
   /** 当前科目 + 当前分类下应该显示哪些章节 */
   function chaptersOf() {
@@ -295,22 +307,38 @@
 
     var base = BASE_PREFIX + subj.dir + '/';
     var rows = ch.items || [];
+    var mode = currentMode();
 
     titleEl.textContent = chapterLabel(subj, ch);
     cntEl.textContent = rows.length + ' 份';
 
-    listEl.innerHTML = rows.map(function (r) {
-      var kindName = KIND_LABEL[r.kind] || '';
-      var ansBtn = r.answer
-        ? '<a href="' + base + esc(r.answer) + '" download style="margin-left:10px;opacity:.8">答案</a>'
-        : '';
-      return '<div class="sec">' +
-        '<div class="t"><span class="no">' + esc(kindName) + '</span>' + esc(r.title) + '</div>' +
-        '<div class="acts">' +
-        '<a href="' + base + esc(r.file) + '" download>下载</a>' +
-        ansBtn +
-        '</div></div>';
-    }).join('');
+    if (mode === 'answer') {
+      // 答案模式：只列答案文件，点一下直接下载
+      listEl.innerHTML = rows.map(function (r) {
+        var kindName = KIND_LABEL[r.kind] || '';
+        var link = r.answer
+          ? '<a href="' + base + esc(r.answer) + '" download>查看答案</a>'
+          : '<span style="opacity:.5">暂无答案</span>';
+        return '<div class="sec">' +
+          '<div class="t"><span class="no">' + esc(kindName) + '</span>' + esc(r.title) + '</div>' +
+          '<div class="acts">' + link + '</div>' +
+          '</div>';
+      }).join('');
+    } else {
+      // 普通模式：题目 + 附带的答案按钮
+      listEl.innerHTML = rows.map(function (r) {
+        var kindName = KIND_LABEL[r.kind] || '';
+        var ansBtn = r.answer
+          ? '<a href="' + base + esc(r.answer) + '" download style="margin-left:10px;opacity:.8">答案</a>'
+          : '';
+        return '<div class="sec">' +
+          '<div class="t"><span class="no">' + esc(kindName) + '</span>' + esc(r.title) + '</div>' +
+          '<div class="acts">' +
+          '<a href="' + base + esc(r.file) + '" download>下载</a>' +
+          ansBtn +
+          '</div></div>';
+      }).join('');
+    }
 
     if (!rows.length) {
       listEl.innerHTML = '<div class="empty">这个章节还没有文件</div>';
@@ -330,8 +358,16 @@
 
   selCh.addEventListener('change', function () { render(this.value); });
 
+  var typeHint = document.getElementById('typeHint');
+  var TYPE_HINT = {
+    normal: '普通：按章节顺序的同步练习',
+    answer: '答案：只列出答案，方便对答案'
+  };
   if (selType) {
-    selType.addEventListener('change', function () { fillChapters(this.value); });
+    selType.addEventListener('change', function () {
+      if (typeHint) typeHint.textContent = TYPE_HINT[this.value] || '';
+      fillChapters(this.value);
+    });
   }
 })();
 </script>
