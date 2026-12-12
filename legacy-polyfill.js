@@ -461,6 +461,33 @@
     }
   }
 
+  /* ------------------------------------------------- String.padStart/padEnd
+   * 北京时间页用 padStart(2,'0') 补零。这是 ES2017 的方法，IE 全系没有，
+   * 缺了会让时钟渲染直接抛错。这里补一个最小实现。
+   */
+  if (!String.prototype.padStart) {
+    String.prototype.padStart = function (len, pad) {
+      var s = String(this);
+      pad = pad === undefined ? ' ' : String(pad);
+      if (s.length >= len || !pad) return s;
+      var need = len - s.length;
+      var fill = '';
+      while (fill.length < need) fill += pad;
+      return fill.slice(0, need) + s;
+    };
+  }
+  if (!String.prototype.padEnd) {
+    String.prototype.padEnd = function (len, pad) {
+      var s = String(this);
+      pad = pad === undefined ? ' ' : String(pad);
+      if (s.length >= len || !pad) return s;
+      var need = len - s.length;
+      var fill = '';
+      while (fill.length < need) fill += pad;
+      return s + fill.slice(0, need);
+    };
+  }
+
   /* --------------------------------------------------------- 标记已补丁 */
   window.__dshLegacyPolyfilled = true;
 })();
