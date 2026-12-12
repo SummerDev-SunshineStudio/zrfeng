@@ -402,6 +402,65 @@
     window.cancelAnimationFrame = function (id) { clearTimeout(id); };
   }
 
+  /* ---------------------------------------------------------- classList
+   * IE9 没有 classList（IE10+ 才有）。游戏页用 classList.remove 显示结局，
+   * 缺了就会在通关那一刻抛 TypeError，结局出不来。
+   */
+  if (typeof document !== 'undefined' && document.createElement) {
+    try {
+      var probe = document.createElement('div');
+      if (!probe.classList) {
+        Object.defineProperty(HTMLElement.prototype, 'classList', {
+          get: function () {
+            var self = this;
+            function arr() {
+              var c = (self.className || '').split(/\s+/);
+              var out = [];
+              for (var i = 0; i < c.length; i++) if (c[i]) out.push(c[i]);
+              return out;
+            }
+            function save(a) { self.className = a.join(' '); }
+            return {
+              add: function () {
+                var a = arr();
+                for (var i = 0; i < arguments.length; i++) {
+                  if (a.indexOf(arguments[i]) < 0) a.push(arguments[i]);
+                }
+                save(a);
+              },
+              remove: function () {
+                var a = arr();
+                for (var i = 0; i < arguments.length; i++) {
+                  var k = a.indexOf(arguments[i]);
+                  if (k >= 0) a.splice(k, 1);
+                }
+                save(a);
+              },
+              contains: function (c) { return arr().indexOf(c) >= 0; },
+              toggle: function (c) {
+                if (this.contains(c)) { this.remove(c); return false; }
+                this.add(c); return true;
+              }
+            };
+          },
+          configurable: true
+        });
+      }
+    } catch (e) {
+      /* 补不上就退化为直接改 className（调用方用 classList.remove 时不会崩） */
+      if (typeof HTMLElement !== 'undefined' && !HTMLElement.prototype.classList) {
+        try {
+          HTMLElement.prototype.classList = {
+            add: function () {},
+            remove: function () {},
+            contains: function () { return false; },
+            toggle: function () { return false; }
+          };
+        } catch (e2) { /* 放弃 */ }
+      }
+    }
+  }
+
   /* --------------------------------------------------------- 标记已补丁 */
   window.__dshLegacyPolyfilled = true;
 })();

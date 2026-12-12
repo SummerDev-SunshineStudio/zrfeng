@@ -363,7 +363,7 @@
     var box = document.getElementById('endingBox');
     var body = document.getElementById('endingBody');
     body.innerHTML = ARG_DATA.ending;
-    box.classList.remove('hidden');
+    box.className = String(box.className || '').replace(/\bhidden\b/g, '').replace(/\s+/g, ' ').trim();
     document.getElementById('footNote').textContent = '恭喜通关。谢谢你把这段档案读完。';
     window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
   }

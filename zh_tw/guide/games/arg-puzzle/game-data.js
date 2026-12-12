@@ -56,20 +56,20 @@ var ARG_DATA = {
           text:
             '草稿紙上的字母：<br>' +
             '<span class="mono" style="font-size:17px;letter-spacing:4px">FRGLQJ</span><br><br>' +
-            '鉛筆小字：<span class="hl">「往後數三個」</span>',
+            '鉛筆小字：<span class="hl">「往前推三個」</span>',
           note: '林知遠是數學課代表，去年拿過學校「邏輯思維競賽」一等獎，特別喜歡玩密碼。'
         },
         {
           tag: '科普',
           text:
-            '「往後數三個」對字母來說，通常指<strong>字母表上的位移</strong>。<br>' +
+            '「往前推三個」對字母來說，通常指<strong>字母表上的位移</strong>。<br>' +
             '這是一種非常古老的加密法——兩千年前，凱撒大帝就用它傳遞軍情。'
         }
       ],
       answers: ['CODING'],
       placeholder: '把 FRGLQJ 每個字母往前推 3 位，得到什麼？',
       hints: [
-        '「往後數三個」= 每個字母往前退 3 位（F→C, R→O…）。',
+        '「往前推三個」= 每個字母往前退 3 位（F→C, R→O…）。',
         '逐個推：F→C，R→O，G→D，L→I，Q→N，J→G。',
         '連起來是 CODING。'
       ],
