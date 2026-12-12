@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<!--[if lt IE 11]><script src="/legacy-polyfill.js"></script><![endif]-->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>/* 主题固定为「原生安卓」；旧的亮色 / 暗色已下线，老值一律当成 android，避免闪色 */(function(){document.documentElement.setAttribute('data-theme','android');})();</script>
+<script>/* 老浏览器（IE 等）缺少 fetch / Promise，页面里的联网功能会一个个抛错。
+   这里统一拦一道：给出一次提示，并把 fetch 换成永远 reject 的桩，
+   让各页面自己的 .catch 正常走错误分支，而不是抛 ReferenceError 炸掉整段脚本。 */
+(function () {
+  // polyfill 已经补上 fetch/Promise → 功能可用，不拦也不提示
+  if (typeof fetch === 'function' && typeof Promise === 'function') return;
+  if (typeof window.Promise !== 'undefined' && typeof window.fetch === 'function') return;
+  if (!window.fetch) {
+    window.fetch = function () {
+      return { then: function () { return this; }, catch: function (fn) { try { fn(); } catch (e) {} return this; } };
+    };
+  }
+  window.__dshLegacyBrowser = true;
+  // 顶部挂一条静态提示（不依赖任何框架），说明为什么按钮点了没反应
+  function showBanner() {
+    var b = document.createElement('div');
+    b.setAttribute('style',
+      'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;padding:10px 14px;' +
+      'background:#fff8e1;color:#6b4a00;border-top:1px solid #b26a00;' +
+      'font:13px/1.6 "Microsoft YaHei",sans-serif;text-align:center');
+    b.textContent = '你的浏览器版本过旧，登录、公告等功能可能无法使用。建议升级到新版 Chrome、Edge 或 Firefox。';
+    document.body.appendChild(b);
+  }
+  if (document.body) showBanner();
+  else if (document.addEventListener) document.addEventListener('DOMContentLoaded', showBanner);
+})();</script>
+<title>Games · zrfeng.top</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: #050807;
+    background-image:
+      radial-gradient(circle at 20% 20%, rgba(0, 255, 140, 0.06) 0%, transparent 50%),
+      radial-gradient(circle at 80% 80%, rgba(0, 255, 140, 0.05) 0%, transparent 50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 80px 24px 24px;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: #e8f5ee;
+  }
+
+  /* 网格背景 */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,140,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,140,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+  }
+
+  .top {
+    position: relative;
+    text-align: center;
+    width: 100%;
+    max-width: 820px;
+  }
+
+  h1 {
+    font-size: 36px;
+    margin-bottom: 20px;
+    background: linear-gradient(90deg, #ffffff, #00ff8c);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  p.sub {
+    color: #7fa893;
+    font-size: 14px;
+    letter-spacing: 1px;
+    margin-bottom: 40px;
+  }
+
+  /* ===== 小说卡片 ===== */
+  .boxes {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+
+  .box {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 140px;
+    height: 140px;
+    border: 1px solid rgba(0, 255, 140, 0.35);
+    border-radius: 16px;
+    background: rgba(10, 18, 14, 0.85);
+    text-decoration: none;
+    color: #e8f5ee;
+    box-shadow: 0 0 16px rgba(0, 255, 140, 0.1);
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+  }
+  .box:hover {
+    transform: translateY(-3px);
+    border-color: #00ff8c;
+    box-shadow: 0 0 28px rgba(0, 255, 140, 0.4);
+  }
+  .box .label { font-size: 16px; letter-spacing: 1px; }
+
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #00ff8c;
+  }
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #00ff8c;
+    box-shadow: 0 0 8px #00ff8c;
+    animation: blink 1.5s infinite;
+  }
+
+  @keyframes blink { 50% { opacity: 0.3; } }
+
+  /* ===== 返回按钮 ===== */
+  .back {
+    position: relative;
+    margin-top: 44px;
+  }
+  .back a {
+    display: inline-block;
+    padding: 11px 36px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: #00ff8c;
+    text-decoration: none;
+    border: 1px solid rgba(0, 255, 140, 0.4);
+    border-radius: 8px;
+    background: rgba(0, 255, 140, 0.06);
+    transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
+  }
+  .back a:hover {
+    background: rgba(0, 255, 140, 0.14);
+    border-color: #00ff8c;
+    box-shadow: 0 0 22px rgba(0, 255, 140, 0.3);
+  }
+
+  .bottom {
+    position: relative;
+    text-align: center;
+    font-size: 12px;
+    color: #4a6a58;
+    line-height: 2;
+    letter-spacing: 1px;
+    margin-top: 48px;
+  }
+
+  @media (max-width: 520px) {
+    body { padding-top: 56px; }
+    h1 { font-size: 28px; }
+  }
+</style>
+<link rel="stylesheet" href="/android.css">
+<!--[if lt IE 10]><link rel="stylesheet" href="/legacy.css"><![endif]-->
+</head>
+<body>
+  <div class="top">
+    <h1>Games</h1>
+    <p class="sub">Interactive puzzles · ARG</p>
+
+    <!-- 小说列表：以后添加小说时，复制下面的 <a class="box"> 整块即可 -->
+    <div class="boxes">
+      <a class="box" href="/en_us/guide/games/arg-puzzle">
+        <span class="label">The Missing Student (ARG puzzle)</span>
+        <span class="status"><span class="dot"></span>Play online</span>
+      </a>
+    </div>
+
+    <div class="back">
+      <a href="/en_us/guide/">← Back to the directory</a>
+    </div>
+  </div>
+
+  <div>
+    <div class="bottom">
+      <div>zrfeng.top</div>
+      <div>© 2026 zrfeng.top — All Rights Reserved</div>
+    </div>
+  </div>
+  <script src="/status.js" defer></script>
+</body>
+</html>
