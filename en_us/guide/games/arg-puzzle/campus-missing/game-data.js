@@ -308,7 +308,31 @@ var ARG_DATA = {
           'The answer is "transferred".'
         ],
         solvedText: 'Transferred — the insider left, taking or hiding the last secret.',
-        unlock: 'ending'
+        unlock: 'choice'
+      }
+    },
+
+    {
+      id: 'choice',
+      code: '010.5',
+      title: 'What will you do',
+      nav: 'Choice',
+      content:
+        '<p>The truth is in your hands. Twenty years ago two students were "deleted"; the principal and Sun Liping remain untouched. Sun still teaches IT at the school.</p>' +
+        '<p>You stare at the screen, fingers hovering over the keyboard.</p>' +
+        '<p class="dim">What will you do with this truth?</p>' +
+        '<div class="note-card">' +
+        '· If you have browsed every corner of the site (including the 2002/2004 rosters, clubs, and the 2024 notice),<br>' +
+        '　you may see a path no one else can.' +
+        '</div>',
+      puzzle: {
+        question: 'Choose your ending',
+        choices: [
+          { label: '① Hand the evidence to the media and let the truth come out', next: 'ending:A' },
+          { label: '② Contact Lin Wan\'s family and quietly tell them everything', next: 'ending:B' },
+          { label: '③ Do nothing — close the laptop and let it sleep', next: 'ending:C' },
+          { label: '④ Go back to that afternoon in 2003 — stop her before the accident', next: 'ending:hidden' }
+        ]
       }
     },
 
@@ -370,21 +394,75 @@ var ARG_DATA = {
     }
   ],
 
+  endings: {
+    A: {
+      code: '011-A',
+      name: 'Exposed',
+      title: 'Epilogue · The Report',
+      content:
+        '<p class="hero-title">It made the news</p>' +
+        '<p>You anonymously sent the full chain of evidence — the duty roster, the principal\'s letter, the equipment-donation record, the two erased student files — to three media outlets and the education bureau.</p>' +
+        '<p>Seven days later, a local paper ran a full-page story: "The Science Building accident twenty years ago, and a sum of money that cannot be accounted for."</p>' +
+        '<p>Sun Liping was suspended pending investigation. The retired principal was taken from a care home for questioning.</p>' +
+        '<p>The two injured students had long lived in the provincial city. One of them contacted a reporter and said: "Thank you for remembering."</p>' +
+        '<p class="dim">But some online cursed you — "It\'s been twenty years, what\'s the point?"</p>' +
+        '<p class="dim">You close the comments. At least those two names are back in the public record.</p>' +
+        '<p class="ending-mark">(Ending A · Exposed · End)</p>'
+    },
+    B: {
+      code: '011-B',
+      name: 'Told',
+      title: 'Epilogue · A Phone Call',
+      content:
+        '<p class="hero-title">I told no one in the media</p>' +
+        '<p>It took you a long time to find Lin Wan\'s family\'s current address.</p>' +
+        '<p>Her mother answered. You said you were once her classmate and asked how she was.</p>' +
+        '<p>There was a long silence. Then the mother said softly: "She… has never been well. All these years, she won\'t talk about school."</p>' +
+        '<p>You did not tell the whole truth. You only said: "Lin Wan did nothing wrong back then. Many people never knew what she went through."</p>' +
+        '<p>The mother wept. She said it was the first time in twenty years anyone had said that.</p>' +
+        '<p class="dim">Sometimes public justice matters less than a "it wasn\'t your fault", twenty years late.</p>' +
+        '<p class="dim">You did not expose the truth to the world. But at least one family knows.</p>' +
+        '<p class="ending-mark">(Ending B · Told · End)</p>'
+    },
+    C: {
+      code: '011-C',
+      name: 'Silence',
+      title: 'Epilogue · Power Off',
+      content:
+        '<p class="hero-title">You pressed the power button</p>' +
+        '<p>The room went eerily quiet as the screen darkened.</p>' +
+        '<p>You thought about a lot. About reporting it, about telling Lin Wan\'s family, about writing it all down.</p>' +
+        '<p>In the end, you did nothing.</p>' +
+        '<p>The next day you went to work as usual. On the subway you scrolled past an old piece: "A school tidies its history; old alumni return to visit."</p>' +
+        '<p>You swiped past.</p>' +
+        '<p class="dim">Some truths, even when known, are still forgotten.</p>' +
+        '<p class="dim">The two blacked-out names keep lying deep in the archive. Along with everything you found tonight, they sleep.</p>' +
+        '<p class="ending-mark">(Ending C · Silence · End)</p>'
+    },
+    hidden: {
+      code: '011-★',
+      name: 'Rewind',
+      title: 'Epilogue · The Usual Place',
+      content:
+        '<p class="hero-title">If only it could start over</p>' +
+        '<p>You browsed every page. The 2002 roster, the 2004 roster, the 2024 club recruitment, that ordinary opening notice…</p>' +
+        '<p>And then you noticed something no one else would: <strong>Zhou Zhiyao, Class of 2004</strong>.</p>' +
+        '<p>On June 18, 2003, Zhou Zhiyao was still at school (she had repeated a year). The note was written to her — "I\'ve gone to the usual place".</p>' +
+        '<p>But that afternoon, Zhou Zhiyao actually went to meet her.</p>' +
+        '<p>You reread every clue and pieced together one last possibility: if that afternoon someone had reached the Science Building first and called the two students out —</p>' +
+        '<p class="hero-title" style="font-size:19px;margin-top:18px">the accident would never have happened.</p>' +
+        '<p>At the end of your notes you write one line: "Tell Zhou Zhiyao — don\'t go to the usual place. Say someone is waiting for her at the school gate."</p>' +
+        '<p class="dim">It is a wish that can never come true. That afternoon twenty years ago, no one stopped them.</p>' +
+        '<p class="dim">But at least, in this version of the file, Lin Wan is alive.</p>' +
+        '<p class="dim">She stands at the gate, waiting for you.</p>' +
+        '<p class="ending-mark">(Hidden Ending · Rewind · End)</p>' +
+        '<p class="dim" style="font-size:12px;margin-top:16px">※ A hidden ending unlocked by exploring every page.</p>'
+    }
+  },
+
   ending: {
-    code: '011',
+    code: '011-A',
     title: 'Epilogue',
-    content:
-      '<p class="hero-title">She was here all along</p>' +
-      '<p>You finally see the whole picture.</p>' +
-      '<p>On the afternoon of June 18, 2003, the principal and equipment manager Sun Liping conspired: they cleared the Science Building under the cover of "maintenance", staged an accident, and traded it for equipment funding. Two students were injured, silenced with compensation, and deleted from the records.</p>' +
-      '<p>And that note — "tell Zhou Zhiyao I\'ve gone to the usual place" — was not a clue for you. It was a promise between two students.</p>' +
-      '<p>Zhou Zhiyao was Lin Wan\'s closest friend. That afternoon, the one who was supposed to be summoned to the Science Building was Lin Wan. But she didn\'t go.</p>' +
-      '<p>Two other students went instead.</p>' +
-      '<p>You turn to the end of the roster and look again at the two blacked-out names. Suddenly you realise —</p>' +
-      '<p class="hero-title" style="font-size:19px;margin-top:18px">One of them is Lin Wan.</p>' +
-      '<p>You thought you were "finding a missing friend". What you actually found was — a girl everyone, including herself, chose to erase.</p>' +
-      '<p class="dim">You close your laptop; outside it is dark. That afternoon twenty years ago, no one came to save her.</p>' +
-      '<p class="dim">But now, at least, you know her name.</p>' +
-      '<p class="ending-mark">(Season 1 · End)</p>'
+    content: '<p>(see endings)</p>'
   }
 };

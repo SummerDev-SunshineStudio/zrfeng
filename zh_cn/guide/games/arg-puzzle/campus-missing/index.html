@@ -180,6 +180,42 @@
   /* ===== 结局 ===== */
   .ending-mark { text-align: center; color: #8b96a2; margin-top: 24px !important; letter-spacing: 4px; }
 
+  /* 选择型谜题 */
+  .choice-list { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 4px; }
+  .choice-btn {
+    text-align: left; padding: 14px 18px; border-radius: 8px;
+    border: 1px solid #c9d2db; background: #f8fafc; color: #253039;
+    font-size: 14px; font-family: inherit; cursor: pointer; line-height: 1.6;
+    transition: all .18s;
+  }
+  .choice-btn:hover { border-color: #2a6ba8; background: #e8f1f9; transform: translateX(3px); }
+
+  /* 抉择页探索提示 */
+  .explore-hint {
+    margin-top: 14px; padding: 12px 15px; border-radius: 8px;
+    background: #fffdf5; border: 1px dashed #d8c89a;
+    font-size: 12.5px; line-height: 1.9; color: #7a6428;
+  }
+  .explore-hint.done { background: #e8f5e9; border-color: #8fc9a6; color: #1b6e3c; }
+  .explore-hint a { color: #2a6ba8; text-decoration: underline; text-underline-offset: 2px; }
+
+  /* 结局页底部 */
+  .end-footer {
+    margin-top: 26px; padding-top: 18px; border-top: 2px dashed #e3e9ef;
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 12px;
+  }
+  .ef-badge {
+    display: inline-block; padding: 3px 12px; border-radius: 20px;
+    background: #e8f1f9; color: #1a4d7a; font-size: 12px; font-weight: 600;
+  }
+  .ef-count { font-size: 12px; color: #8b96a2; margin-left: 10px; }
+  .ef-actions a {
+    font-size: 13px; color: #2a6ba8; text-decoration: none;
+    padding: 7px 16px; border: 1px solid #c9d2db; border-radius: 7px;
+  }
+  .ef-actions a:hover { background: #e8f1f9; border-color: #2a6ba8; }
+
   /* ===== 底部 ===== */
   .site-foot {
     text-align: center; font-size: 11.5px; color: #9aa5b1;
@@ -252,10 +288,16 @@
   var elCode = document.getElementById('pageCode');
 
   function findPage(id) {
-    // ending 是独立对象，不在 pages 里，用特殊序号 -2 表示
-    if (id === 'ending') return -2;
+    // ending / ending:xxx 都是特殊目标
+    if (id === 'ending' || id.indexOf('ending:') === 0) return -2;
     for (var i = 0; i < pages.length; i++) if (pages[i].id === id) return i;
     return -1;
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   function normalize(s) {
@@ -353,6 +395,35 @@
   function buildPuzzleHtml(z) {
     var html = '<div class="puzzle">';
     html += '<label>' + z.question + '</label>';
+    // 选择型：给几个按钮，点了直接走对应结局
+    if (z.choices && z.choices.length) {
+      html += '<div class="choice-list">';
+      for (var ci = 0; ci < z.choices.length; ci++) {
+        var ch = z.choices[ci];
+        html += '<button type="button" class="choice-btn" data-choice="' + esc(ch.next) + '">' +
+                esc(ch.label) + '</button>';
+      }
+      html += '</div>';
+      // 探索进度提示（隐藏结局需要翻遍全部页面）
+      var miss = unexploredPages();
+      if (miss.length) {
+        html += '<div class="explore-hint">' +
+          '💡 还有 ' + miss.length + ' 个页面你还没翻过，' +
+          '那里可能藏着不一样的结局：<br>';
+        var ex = extraPages();
+        for (var ei = 0; ei < ex.length; ei++) {
+          if (history.indexOf(ex[ei].id) < 0) {
+            html += '<a href="#" data-goto="' + ex[ei].id + '">' + ex[ei].title + '</a>　';
+          }
+        }
+        html += '</div>';
+      } else {
+        html += '<div class="explore-hint done">✦ 你已经翻遍了整个官网。第四条路已经打开了。</div>';
+      }
+      html += '<div class="msg" id="ansMsg"></div>';
+      html += '</div>';
+      return html;
+    }
     html += '<div class="ans-row">';
     html += '<input type="text" id="ansInput" autocomplete="off" placeholder="' + (z.placeholder || '输入答案…') + '">';
     html += '<button type="button" id="ansBtn">提交</button>';
@@ -374,6 +445,29 @@
     var btn = document.getElementById('ansBtn');
     var msg = document.getElementById('ansMsg');
     var hintBtn = document.getElementById('hintBtn');
+
+    // 选择型谜题：绑定选项按钮
+    if (z.choices && z.choices.length) {
+      var cbtns = elBody.querySelectorAll('button[data-choice]');
+      for (var bi = 0; bi < cbtns.length; bi++) {
+        cbtns[bi].onclick = function () {
+          var target = this.getAttribute('data-choice');
+          // 隐藏结局需要探索全部页面
+          if (target === 'ending:hidden' && !allExplored()) {
+            var missing = unexploredPages();
+            var tip = document.getElementById('ansMsg');
+            if (tip) {
+              tip.className = 'msg err';
+              tip.textContent = '这条路还看不到。你还有 ' + missing.length + ' 个页面没翻过：' +
+                missing.slice(0, 3).join('、') + (missing.length > 3 ? ' 等' : '');
+            }
+            return;
+          }
+          go(target);
+        };
+      }
+      return;
+    }
 
     if (hintBtn) {
       hintBtn.onclick = function () {
@@ -406,6 +500,26 @@
     setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
   }
 
+  /** 需要探索的「隐藏页」（红鲱鱼/环境页）的显示名 */
+  function extraPages() {
+    var out = [];
+    for (var i = 0; i < pages.length; i++) {
+      var p = pages[i];
+      if (!p.puzzle && p.id !== 'home' && p.id !== 'archive') out.push(p);
+    }
+    return out;
+  }
+  /** 还没翻过的隐藏页 */
+  function unexploredPages() {
+    var miss = [];
+    var ex = extraPages();
+    for (var i = 0; i < ex.length; i++) {
+      if (history.indexOf(ex[i].id) < 0) miss.push(ex[i].title);
+    }
+    return miss;
+  }
+  function allExplored() { return unexploredPages().length === 0; }
+
   function restoreHints(z, idx) {
     var list = document.getElementById('hintList');
     var btn = document.getElementById('hintBtn');
@@ -421,7 +535,9 @@
   }
 
   function go(id) {
-    if (id === 'ending') { renderEnding(); return; }
+    // 多结局：'ending' 或 'ending:A' / 'ending:B' / 'ending:hidden'
+    if (id === 'ending') { renderEnding('default'); return; }
+    if (id.indexOf('ending:') === 0) { renderEnding(id.slice(7)); return; }
     var idx = findPage(id);
     if (idx < 0) return;
     if (history.indexOf(id) < 0) history.push(id);
@@ -429,15 +545,42 @@
   }
 
   /** 渲染结局页 */
-  function renderEnding() {
+  function renderEnding(variant) {
+    var endings = ARG_DATA.endings || {};
+    var e = endings[variant] || endings['A'] || ARG_DATA.ending;
     renderNav('ending');
-    elCrumb.innerHTML = '<a href="#" id="crumbHome">' + ARG_DATA.site.school + '</a><span>\u203a</span>' + ARG_DATA.ending.title;
+    elCrumb.innerHTML = '<a href="#" id="crumbHome">' + ARG_DATA.site.school + '</a><span>\u203a</span>' + e.title;
     var h = document.getElementById('crumbHome');
-    if (h) h.onclick = function (e) { e.preventDefault(); go('home'); };
-    elTitle.textContent = ARG_DATA.ending.title;
-    elBody.innerHTML = ARG_DATA.ending.content;
-    elCode.textContent = 'NO. ' + ARG_DATA.ending.code;
+    if (h) h.onclick = function (ev) { ev.preventDefault(); go('home'); };
+    elTitle.textContent = e.title;
+    elBody.innerHTML = e.content;
+    elCode.textContent = 'NO. ' + e.code;
+
+    // 结局页底部：显示「已解锁结局 N / M」+ 重玩
+    var footer = '<div class="end-footer">' +
+      '<div class="ef-progress">' + endingProgressLabel(variant) + '</div>' +
+      '<div class="ef-actions">' +
+      '<a href="#" id="replayBtn">↻ 重新开始</a>' +
+      '</div></div>';
+    elBody.innerHTML += footer;
+    var rb = document.getElementById('replayBtn');
+    if (rb) rb.onclick = function (ev) { ev.preventDefault(); location.reload(); };
+
     window.scrollTo(0, 0);
+  }
+
+  /** 记录已解锁的结局（本次会话内） */
+  var unlockedEndings = {};
+  function endingProgressLabel(variant) {
+    unlockedEndings[variant] = true;
+    var total = 0;
+    var es = ARG_DATA.endings || {};
+    for (var k in es) if (es.hasOwnProperty(k)) total++;
+    var got = 0;
+    for (var k2 in unlockedEndings) if (unlockedEndings.hasOwnProperty(k2)) got++;
+    var name = (ARG_DATA.endings && ARG_DATA.endings[variant] && ARG_DATA.endings[variant].name) || '';
+    return '<span class="ef-badge">结局 · ' + name + '</span>' +
+           '<span class="ef-count">已解锁 ' + got + ' / ' + total + ' 个结局</span>';
   }
 
   // 启动：加载首页
