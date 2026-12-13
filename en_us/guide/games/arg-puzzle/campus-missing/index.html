@@ -560,19 +560,31 @@
     var footer = '<div class="end-footer">' +
       '<div class="ef-progress">' + endingProgressLabel(variant) + '</div>' +
       '<div class="ef-actions">' +
+      '<a href="#" id="backChoice">↩ Back to choice</a>' +
       '<a href="#" id="replayBtn">↻ Start over</a>' +
       '</div></div>';
     elBody.innerHTML += footer;
     var rb = document.getElementById('replayBtn');
     if (rb) rb.onclick = function (ev) { ev.preventDefault(); location.reload(); };
+    // Back to the choice page: skip the puzzles, try another ending
+    var bc = document.getElementById('backChoice');
+    if (bc) bc.onclick = function (ev) { ev.preventDefault(); go('choice'); };
 
     window.scrollTo(0, 0);
   }
 
   /** 记录已解锁的结局（本次会话内） */
-  var unlockedEndings = {};
+  /* Unlocked endings are stored in localStorage so they survive refresh/replay, for collecting all 4. */
+  var UNLOCK_KEY = 'yunxi-arg-endings';
+  var unlockedEndings = (function () {
+    try {
+      var raw = localStorage.getItem(UNLOCK_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  })();
   function endingProgressLabel(variant) {
     unlockedEndings[variant] = true;
+    try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(unlockedEndings)); } catch (e) {}
     var total = 0;
     var es = ARG_DATA.endings || {};
     for (var k in es) if (es.hasOwnProperty(k)) total++;

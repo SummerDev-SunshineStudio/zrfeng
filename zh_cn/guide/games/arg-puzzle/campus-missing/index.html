@@ -560,19 +560,31 @@
     var footer = '<div class="end-footer">' +
       '<div class="ef-progress">' + endingProgressLabel(variant) + '</div>' +
       '<div class="ef-actions">' +
+      '<a href="#" id="backChoice">↩ 回到抉择</a>' +
       '<a href="#" id="replayBtn">↻ 重新开始</a>' +
       '</div></div>';
     elBody.innerHTML += footer;
     var rb = document.getElementById('replayBtn');
     if (rb) rb.onclick = function (ev) { ev.preventDefault(); location.reload(); };
+    // 回到抉择页：不解谜，直接换一个结局看看
+    var bc = document.getElementById('backChoice');
+    if (bc) bc.onclick = function (ev) { ev.preventDefault(); go('choice'); };
 
     window.scrollTo(0, 0);
   }
 
   /** 记录已解锁的结局（本次会话内） */
-  var unlockedEndings = {};
+  /* 已解锁的结局记在 localStorage，刷新/重玩后仍保留，方便集齐 4 个 */
+  var UNLOCK_KEY = 'yunxi-arg-endings';
+  var unlockedEndings = (function () {
+    try {
+      var raw = localStorage.getItem(UNLOCK_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) { return {}; }
+  })();
   function endingProgressLabel(variant) {
     unlockedEndings[variant] = true;
+    try { localStorage.setItem(UNLOCK_KEY, JSON.stringify(unlockedEndings)); } catch (e) {}
     var total = 0;
     var es = ARG_DATA.endings || {};
     for (var k in es) if (es.hasOwnProperty(k)) total++;
