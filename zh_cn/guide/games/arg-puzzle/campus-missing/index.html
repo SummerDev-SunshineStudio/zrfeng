@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<!--[if lt IE 11]><script src="/legacy-polyfill.js"></script><![endif]-->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>/* 游戏页是独立的「伪学校官网」风格，不套用站内 android 主题 */
+(function(){document.documentElement.setAttribute('data-theme','arg');})();</script>
+<title>云溪中学 · 未归档的学期</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    min-height: 100vh;
+    background: #eef1f4;
+    color: #253039;
+    font-family: "Noto Sans SC", -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif;
+    font-size: 15px;
+    line-height: 1.85;
+  }
+
+  /* ===== 顶部校徽栏 ===== */
+  .site-head {
+    background: linear-gradient(135deg, #1a4d7a, #2a6ba8);
+    color: #fff; padding: 0;
+  }
+  .sh-inner {
+    max-width: 920px; margin: 0 auto; padding: 16px 20px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  .sh-logo {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: rgba(255,255,255,.15); border: 2px solid rgba(255,255,255,.5);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; font-weight: 700; flex: none;
+    font-family: serif;
+  }
+  .sh-name { font-size: 21px; font-weight: 700; letter-spacing: 2px; }
+  .sh-en { font-size: 11px; opacity: .75; letter-spacing: 1px; margin-top: 2px; }
+
+  /* ===== 导航栏 ===== */
+  .site-nav {
+    background: #143a5c; border-top: 1px solid rgba(255,255,255,.1);
+  }
+  .sn-inner {
+    max-width: 920px; margin: 0 auto; padding: 0 20px;
+    display: flex; gap: 2px; overflow-x: auto;
+  }
+  .sn-inner a {
+    display: block; padding: 11px 16px; color: rgba(255,255,255,.72);
+    text-decoration: none; font-size: 13.5px; white-space: nowrap;
+    border-bottom: 2px solid transparent;
+  }
+  .sn-inner a:hover { color: #fff; background: rgba(255,255,255,.06); }
+  .sn-inner a.active { color: #fff; border-bottom-color: #7ec8ff; }
+
+  /* ===== 面包屑 ===== */
+  .crumb {
+    max-width: 920px; margin: 0 auto; padding: 12px 20px 0;
+    font-size: 12px; color: #7b8794;
+  }
+  .crumb a { color: #2a6ba8; text-decoration: none; }
+  .crumb a:hover { text-decoration: underline; }
+  .crumb span { margin: 0 6px; }
+
+  /* ===== 主体 ===== */
+  .main {
+    max-width: 920px; margin: 0 auto; padding: 16px 20px 40px;
+  }
+  .page-card {
+    background: #fff; border-radius: 10px;
+    box-shadow: 0 2px 12px rgba(30,60,90,.08);
+    padding: 26px 28px; position: relative; min-height: 340px;
+  }
+  .page-title {
+    font-size: 19px; font-weight: 700; color: #143a5c;
+    padding-bottom: 12px; margin-bottom: 18px;
+    border-bottom: 2px solid #e3e9ef;
+  }
+  .page-body { font-size: 14.5px; line-height: 2; }
+  .page-body p { margin-bottom: 10px; }
+
+  /* 页码（右下角） */
+  .page-code {
+    position: absolute; right: 18px; bottom: 14px;
+    font-size: 11.5px; color: #b0bac4; letter-spacing: 1px;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+
+  /* ===== 内容元素 ===== */
+  .hero-title { font-size: 26px; font-weight: 700; color: #143a5c; letter-spacing: 4px; margin-bottom: 4px !important; }
+  .hero-sub { font-size: 12px; color: #8b96a2; letter-spacing: 1px; margin-bottom: 18px !important; }
+  .dim { color: #8b96a2; font-size: 13px; }
+  .faint { color: #c4cdd6; font-size: 12px; }
+  .warn { color: #c0392b; }
+  .warn-big { color: #c0392b; font-weight: 700; font-size: 14px; margin-bottom: 14px !important; }
+  .redacted { background: #253039; color: #253039; border-radius: 3px; padding: 0 6px; }
+
+  .notice-box {
+    background: #f5f8fb; border-left: 3px solid #2a6ba8;
+    border-radius: 6px; padding: 14px 18px; margin: 16px 0;
+  }
+  .nb-title { font-weight: 700; color: #143a5c; margin-bottom: 8px; font-size: 14px; }
+  .notice-box a { color: #2a6ba8; text-decoration: none; }
+  .notice-box a:hover { text-decoration: underline; }
+
+  .year-grid { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+  .year-grid a {
+    flex: 1; min-width: 100px; text-align: center; padding: 16px 10px;
+    background: #f5f8fb; border: 1px solid #e3e9ef; border-radius: 8px;
+    color: #2a6ba8; text-decoration: none; font-weight: 600;
+    transition: all .2s;
+  }
+  .year-grid a:hover { background: #e8f1f9; border-color: #2a6ba8; }
+
+  .roster { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 13.5px; }
+  .roster th, .roster td { border: 1px solid #e3e9ef; padding: 8px 12px; text-align: left; }
+  .roster th { background: #f5f8fb; color: #143a5c; font-weight: 600; }
+  .roster .blank { color: #253039; background: #253039; border-radius: 2px; }
+  .roster .warn { color: #c0392b; font-size: 12.5px; }
+
+  .doc-title { font-size: 16px; font-weight: 700; color: #143a5c; text-align: center; margin-bottom: 6px !important; }
+  .doc-meta { text-align: center; font-size: 12px; color: #8b96a2; margin-bottom: 16px !important; }
+
+  .note-card {
+    background: #fffdf5; border: 1px dashed #d8c89a;
+    border-radius: 6px; padding: 14px 18px; margin: 14px 0;
+    font-size: 14px; line-height: 2; color: #5a4d2e;
+  }
+  .mono-block { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 2.1; }
+  .mono { font-family: ui-monospace, Menlo, Consolas, monospace; color: #2a6ba8; }
+  .clue-inline { font-size: 13px; color: #7b8794; margin-top: 14px; }
+
+  .photo-frame { background: #f5f8fb; border-radius: 8px; padding: 20px; margin: 14px 0; }
+  .photo-mock { text-align: center; font-size: 22px; letter-spacing: 6px; color: #9aa5b1; line-height: 1.8; }
+  .pm-row { }
+  .pm-gap { display: inline-block; width: 26px; height: 22px; border: 2px dashed #c0392b; border-radius: 4px; vertical-align: middle; margin: 0 4px; }
+  .photo-cap { text-align: center; font-size: 12.5px; color: #8b96a2; margin-top: 12px; }
+
+  /* ===== 谜题区 ===== */
+  .puzzle {
+    margin-top: 22px; padding-top: 18px; border-top: 2px dashed #e3e9ef;
+  }
+  .puzzle label { display: block; font-size: 13px; color: #5a6672; margin-bottom: 9px; font-weight: 600; }
+  .ans-row { display: flex; gap: 9px; }
+  .ans-row input {
+    flex: 1; padding: 11px 14px; border-radius: 7px;
+    border: 1px solid #c9d2db; background: #fff; color: #253039;
+    font-size: 14px; font-family: inherit;
+  }
+  .ans-row input:focus { outline: none; border-color: #2a6ba8; box-shadow: 0 0 0 3px rgba(42,107,168,.12); }
+  .ans-row button {
+    padding: 11px 24px; border-radius: 7px; border: none;
+    background: #2a6ba8; color: #fff; font-size: 14px;
+    font-family: inherit; cursor: pointer; white-space: nowrap; font-weight: 600;
+  }
+  .ans-row button:hover { background: #1a4d7a; }
+  .ans-row button:disabled { opacity: .5; cursor: default; }
+
+  .hint-wrap { margin-top: 12px; }
+  .hint-btn {
+    background: none; border: 1px solid #d8c89a; border-radius: 6px;
+    color: #8a7233; font-size: 12px; cursor: pointer; padding: 6px 14px;
+    font-family: inherit;
+  }
+  .hint-btn:hover { background: #fffdf5; }
+  .hint-btn:disabled { opacity: .35; cursor: default; }
+  .hint-item {
+    margin-top: 8px; font-size: 12.5px; color: #7a6428;
+    padding: 9px 13px; border-radius: 6px; background: #fffdf5;
+    border-left: 2px solid #d8c89a; line-height: 1.8;
+  }
+  .hint-item .hnum { font-weight: 700; margin-right: 6px; }
+
+  .msg { margin-top: 10px; font-size: 13px; min-height: 20px; }
+  .msg.ok { color: #1e8e5a; }
+  .msg.err { color: #c0392b; }
+
+  /* ===== 结局 ===== */
+  .ending-mark { text-align: center; color: #8b96a2; margin-top: 24px !important; letter-spacing: 4px; }
+
+  /* ===== 底部 ===== */
+  .site-foot {
+    text-align: center; font-size: 11.5px; color: #9aa5b1;
+    padding: 20px; line-height: 2;
+  }
+  .site-foot a { color: #2a6ba8; text-decoration: none; }
+
+  /* 加载态 */
+  .hidden { display: none !important; }
+
+  @media (max-width: 600px) {
+    .sh-name { font-size: 17px; letter-spacing: 1px; }
+    .page-card { padding: 20px 18px; }
+    .ans-row { flex-direction: column; }
+    .ans-row button { width: 100%; }
+    .year-grid { flex-direction: column; }
+  }
+</style>
+<link rel="stylesheet" href="/android.css">
+<!--[if lt IE 10]><link rel="stylesheet" href="/legacy.css"><![endif]-->
+</head>
+<body>
+
+  <div class="site-head">
+    <div class="sh-inner">
+      <div class="sh-logo">溪</div>
+      <div>
+        <div class="sh-name" id="schoolName">云溪中学</div>
+        <div class="sh-en" id="schoolEn">YUNXI MIDDLE SCHOOL</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="site-nav" id="siteNav"></div>
+
+  <div class="crumb" id="crumb"></div>
+
+  <div class="main">
+    <div class="page-card" id="pageCard">
+      <div class="page-title" id="pageTitle">加载中…</div>
+      <div class="page-body" id="pageBody"></div>
+      <div class="page-code" id="pageCode"></div>
+    </div>
+  </div>
+
+  <div class="site-foot">
+    <div>云溪中学 · 官方网站（虚构）　|　本作品为解谜游戏，学校与人物均属虚构</div>
+    <div style="margin-top:6px"><a href="/zh_cn/guide/games" id="backLink">← 返回游戏列表</a></div>
+  </div>
+
+<script src="/zh_cn/guide/games/arg-puzzle/campus-missing/game-data.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  if (typeof ARG_DATA === 'undefined') {
+    document.getElementById('pageBody').innerHTML = '<p>游戏数据加载失败，请刷新重试。</p>';
+    return;
+  }
+
+  var pages = ARG_DATA.pages;
+  var currentIdx = 0;
+  var history = [];          // 浏览过的页面 id 栈（用于面包屑/返回）
+  var hintLevel = {};        // 每页已展开到第几级提示
+
+  var elNav = document.getElementById('siteNav');
+  var elCrumb = document.getElementById('crumb');
+  var elTitle = document.getElementById('pageTitle');
+  var elBody = document.getElementById('pageBody');
+  var elCode = document.getElementById('pageCode');
+
+  function findPage(id) {
+    // ending 是独立对象，不在 pages 里，用特殊序号 -2 表示
+    if (id === 'ending') return -2;
+    for (var i = 0; i < pages.length; i++) if (pages[i].id === id) return i;
+    return -1;
+  }
+
+  function normalize(s) {
+    return String(s == null ? '' : s)
+      .replace(/[\uff01-\uff5e]/g, function (ch) {
+        return String.fromCharCode(ch.charCodeAt(0) - 0xfee0);
+      })
+      .replace(/[\s\u3000]/g, '')
+      .replace(/[，。！？、；：""''（）《》【】·.,!?;:'"()\[\]<>\/\\_-]/g, '')
+      .toLowerCase();
+  }
+  function matches(input, answers) {
+    var v = normalize(input);
+    if (!v) return false;
+    for (var i = 0; i < answers.length; i++) if (normalize(answers[i]) === v) return true;
+    return false;
+  }
+
+  /** 渲染导航（所有已解锁过的页面 + 首页） */
+  function renderNav(activeId) {
+    var html = '<div class="sn-inner">';
+    for (var i = 0; i < pages.length; i++) {
+      var p = pages[i];
+      // 只显示走到过的页面（history 里有的）+ 首页
+      var visited = p.id === 'home' || history.indexOf(p.id) >= 0 || i <= maxVisited;
+      if (!visited) continue;
+      html += '<a href="#" data-nav="' + p.id + '"' +
+              (p.id === activeId ? ' class="active"' : '') + '>' + p.nav + '</a>';
+    }
+    html += '</div>';
+    elNav.innerHTML = html;
+    var links = elNav.querySelectorAll('a[data-nav]');
+    for (var k = 0; k < links.length; k++) {
+      links[k].onclick = function (e) {
+        e.preventDefault();
+        go(this.getAttribute('data-nav'));
+      };
+    }
+  }
+
+  var maxVisited = 0;  // 走到过的最远页序号（导航栏据此决定显示哪些）
+
+  function renderCrumb(idx) {
+    var p = pages[idx];
+    var name = ARG_DATA.site.school;
+    elCrumb.innerHTML = '<a href="#" id="crumbHome">' + name + '</a><span>›</span>' +
+                        (p.id === 'home' ? '首页' : '<a href="#" id="crumbArchive">校史馆</a><span>›</span>' + p.title);
+    var h = document.getElementById('crumbHome');
+    if (h) h.onclick = function (e) { e.preventDefault(); go('home'); };
+    var a = document.getElementById('crumbArchive');
+    if (a) a.onclick = function (e) { e.preventDefault(); go('archive'); };
+  }
+
+  function render(idx) {
+    currentIdx = idx;
+    var p = pages[idx];
+    if (idx > maxVisited) maxVisited = idx;
+
+    renderNav(p.id);
+    renderCrumb(idx);
+
+    elTitle.textContent = p.title;
+    elCode.textContent = 'NO. ' + p.code;
+
+    // 结局页：直接用结局内容
+    if (p.id === 'ending') {
+      elBody.innerHTML = ARG_DATA.ending.content;
+      elCode.textContent = 'NO. ' + ARG_DATA.ending.code;
+      window.scrollTo(0, 0);
+      return;
+    }
+
+    // 一次性拼好「正文 + 谜题」，避免用 innerHTML += 二次写入
+    // （二次写入会重新解析 DOM，把已绑定的 data-goto 链接事件全部清空）
+    var html = p.content;
+    if (p.puzzle) html += buildPuzzleHtml(p.puzzle);
+    elBody.innerHTML = html;
+
+    // 统一绑定正文里的跳转链接
+    var gotos = elBody.querySelectorAll('a[data-goto]');
+    for (var i = 0; i < gotos.length; i++) {
+      gotos[i].onclick = function (e) {
+        e.preventDefault();
+        go(this.getAttribute('data-goto'));
+      };
+    }
+
+    // 绑定谜题交互
+    if (p.puzzle) bindPuzzle(p.puzzle, idx);
+
+    window.scrollTo(0, 0);
+  }
+
+  /** 只生成谜题的 HTML 字符串（不碰 DOM） */
+  function buildPuzzleHtml(z) {
+    var html = '<div class="puzzle">';
+    html += '<label>' + z.question + '</label>';
+    html += '<div class="ans-row">';
+    html += '<input type="text" id="ansInput" autocomplete="off" placeholder="' + (z.placeholder || '输入答案…') + '">';
+    html += '<button type="button" id="ansBtn">提交</button>';
+    html += '</div>';
+    if (z.hints && z.hints.length) {
+      html += '<div class="hint-wrap">';
+      html += '<button type="button" class="hint-btn" id="hintBtn">卡住了？看提示</button>';
+      html += '<div id="hintList"></div>';
+      html += '</div>';
+    }
+    html += '<div class="msg" id="ansMsg"></div>';
+    html += '</div>';
+    return html;
+  }
+
+  /** 给已经写进 DOM 的谜题绑定交互 */
+  function bindPuzzle(z, idx) {
+    var input = document.getElementById('ansInput');
+    var btn = document.getElementById('ansBtn');
+    var msg = document.getElementById('ansMsg');
+    var hintBtn = document.getElementById('hintBtn');
+
+    if (hintBtn) {
+      hintBtn.onclick = function () {
+        hintLevel[idx] = Math.min((hintLevel[idx] || 0) + 1, z.hints.length);
+        restoreHints(z, idx);
+      };
+      restoreHints(z, idx);
+    }
+
+    if (!btn) return;
+    btn.onclick = function () {
+      if (matches(input.value, z.answers)) {
+        msg.className = 'msg ok';
+        msg.textContent = '\u2713 \u6b63\u786e \u2014\u2014 ' + (z.solvedText || '');
+        btn.disabled = true;
+        setTimeout(function () {
+          var next = findPage(z.unlock);
+          // -2 表示 ending，也算有效目标
+          if (next >= 0 || next === -2) go(z.unlock);
+        }, 700);
+      } else {
+        msg.className = 'msg err';
+        msg.textContent = '\u2717 \u4e0d\u5bf9\uff0c\u518d\u60f3\u60f3\u3002\u53ef\u4ee5\u770b\u63d0\u793a\u3002';
+        input.select();
+      }
+    };
+    input.onkeydown = function (e) {
+      if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); btn.onclick(); }
+    };
+    setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
+  }
+
+  function restoreHints(z, idx) {
+    var list = document.getElementById('hintList');
+    var btn = document.getElementById('hintBtn');
+    if (!list || !btn) return;
+    var n = hintLevel[idx] || 0;
+    var html = '';
+    for (var k = 0; k < n; k++) {
+      html += '<div class="hint-item"><span class="hnum">提示 ' + (k + 1) + '</span>' + z.hints[k] + '</div>';
+    }
+    list.innerHTML = html;
+    if (n >= z.hints.length) { btn.textContent = '提示已全部展开'; btn.disabled = true; }
+    else btn.textContent = n === 0 ? '卡住了？看提示' : '再看一条（' + (n + 1) + '/' + z.hints.length + '）';
+  }
+
+  function go(id) {
+    if (id === 'ending') { renderEnding(); return; }
+    var idx = findPage(id);
+    if (idx < 0) return;
+    if (history.indexOf(id) < 0) history.push(id);
+    render(idx);
+  }
+
+  /** 渲染结局页 */
+  function renderEnding() {
+    renderNav('ending');
+    elCrumb.innerHTML = '<a href="#" id="crumbHome">' + ARG_DATA.site.school + '</a><span>\u203a</span>' + ARG_DATA.ending.title;
+    var h = document.getElementById('crumbHome');
+    if (h) h.onclick = function (e) { e.preventDefault(); go('home'); };
+    elTitle.textContent = ARG_DATA.ending.title;
+    elBody.innerHTML = ARG_DATA.ending.content;
+    elCode.textContent = 'NO. ' + ARG_DATA.ending.code;
+    window.scrollTo(0, 0);
+  }
+
+  // 启动：加载首页
+  render(0);
+})();
+</script>
+</body>
+</html>

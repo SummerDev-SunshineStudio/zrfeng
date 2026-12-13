@@ -1,376 +1,204 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <!--[if lt IE 11]><script src="/legacy-polyfill.js"></script><![endif]-->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>校園失蹤 · ARG 解謎</title>
+<script>/* 主题固定为「原生安卓」；旧的亮色 / 暗色已下线，老值一律当成 android，避免闪色 */(function(){document.documentElement.setAttribute('data-theme','android');})();</script>
+<script>/* 老浏览器（IE 等）缺少 fetch / Promise，页面里的联网功能会一个个抛错。
+   这里统一拦一道：给出一次提示，并把 fetch 换成永远 reject 的桩，
+   让各页面自己的 .catch 正常走错误分支，而不是抛 ReferenceError 炸掉整段脚本。 */
+(function () {
+  // polyfill 已经补上 fetch/Promise → 功能可用，不拦也不提示
+  if (typeof fetch === 'function' && typeof Promise === 'function') return;
+  if (typeof window.Promise !== 'undefined' && typeof window.fetch === 'function') return;
+  if (!window.fetch) {
+    window.fetch = function () {
+      return { then: function () { return this; }, catch: function (fn) { try { fn(); } catch (e) {} return this; } };
+    };
+  }
+  window.__dshLegacyBrowser = true;
+  // 顶部挂一条静态提示（不依赖任何框架），说明为什么按钮点了没反应
+  function showBanner() {
+    var b = document.createElement('div');
+    b.setAttribute('style',
+      'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;padding:10px 14px;' +
+      'background:#fff8e1;color:#6b4a00;border-top:1px solid #b26a00;' +
+      'font:13px/1.6 "Microsoft YaHei",sans-serif;text-align:center');
+    b.textContent = '你的浏览器版本过旧，登录、公告等功能可能无法使用。建议升级到新版 Chrome、Edge 或 Firefox。';
+    document.body.appendChild(b);
+  }
+  if (document.body) showBanner();
+  else if (document.addEventListener) document.addEventListener('DOMContentLoaded', showBanner);
+})();</script>
+<title>ARG 解謎 · zrfeng.top</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
-  :root {
-    --bg: #0a0e12;
-    --panel: #121820;
-    --panel2: #1a2230;
-    --line: #24303f;
-    --text: #c8d6e0;
-    --dim: #6d7f8f;
-    --accent: #4ea8de;
-    --warn: #e8a13a;
-    --ok: #42c98a;
-    --err: #e05252;
-  }
-
   body {
     min-height: 100vh;
-    background: var(--bg);
-    color: var(--text);
-    font-family: "Noto Sans SC", -apple-system, "Microsoft YaHei", sans-serif;
-    font-size: 15px;
-    line-height: 1.85;
-    padding: 36px 16px 56px;
+    background: #050807;
+    background-image:
+      radial-gradient(circle at 20% 20%, rgba(0, 255, 140, 0.06) 0%, transparent 50%),
+      radial-gradient(circle at 80% 80%, rgba(0, 255, 140, 0.05) 0%, transparent 50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 80px 24px 24px;
+    font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+    color: #e8f5ee;
   }
 
-  .wrap { max-width: 720px; margin: 0 auto; }
-
-  .head { text-align: center; margin-bottom: 24px; }
-  .head h1 {
-    font-size: 26px; letter-spacing: 8px; color: #e8f0f6;
-    font-weight: 600; margin-bottom: 10px;
-  }
-  .head .sub { font-size: 12px; color: var(--dim); letter-spacing: 1px; }
-
-  /* 免责声明 */
-  .disclaimer {
-    background: rgba(232,161,58,.07);
-    border: 1px solid rgba(232,161,58,.3);
-    border-radius: 8px; padding: 12px 16px; margin-bottom: 22px;
-    font-size: 12.5px; color: #c9a86a; line-height: 1.9; text-align: center;
-  }
-  .disclaimer strong { color: var(--warn); }
-
-  .brief {
-    background: var(--panel); border: 1px solid var(--line);
-    border-left: 3px solid var(--accent);
-    border-radius: 10px; padding: 16px 18px; margin-bottom: 20px;
-    font-size: 13.5px; line-height: 2;
-  }
-  .brief .b-title {
-    font-size: 11.5px; color: var(--accent); letter-spacing: 2px; margin-bottom: 8px;
+  /* 网格背景 */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,140,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,140,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
   }
 
-  .progress { display: flex; gap: 6px; margin-bottom: 18px; justify-content: center; }
-  .pstep { width: 30px; height: 4px; border-radius: 2px; background: var(--line); transition: background .3s; }
-  .pstep.on { background: var(--ok); }
-  .pstep.cur { background: var(--accent); }
-
-  .scene {
-    background: var(--panel); border: 1px solid var(--line);
-    border-radius: 12px; padding: 20px; margin-bottom: 16px;
+  .top {
+    position: relative;
+    text-align: center;
+    width: 100%;
+    max-width: 820px;
   }
-  .scene-title {
-    font-size: 12px; color: var(--accent); letter-spacing: 2px;
-    margin-bottom: 12px; padding-bottom: 10px;
-    border-bottom: 1px dashed var(--line);
-    display: flex; justify-content: space-between; align-items: center;
-  }
-  .scene-title .prog { font-size: 11px; color: var(--dim); letter-spacing: 0; }
-  .scene-body { font-size: 14px; line-height: 2.05; }
-  .scene-body p { margin-bottom: 8px; }
-  .scene-body strong { color: #e8f0f6; }
 
-  .clue {
-    margin: 14px 0; padding: 13px 15px; border-radius: 8px;
-    background: var(--panel2); border: 1px dashed #3a4a5c;
-    font-size: 13px; line-height: 1.95;
+  h1 {
+    font-size: 36px;
+    margin-bottom: 20px;
+    background: linear-gradient(90deg, #ffffff, #00ff8c);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
   }
-  .clue .cl-tag {
-    font-size: 10.5px; color: var(--dim); letter-spacing: 2px; margin-bottom: 7px;
+
+  p.sub {
+    color: #7fa893;
+    font-size: 14px;
+    letter-spacing: 1px;
+    margin-bottom: 40px;
   }
-  .clue .note { color: var(--dim); font-size: 12px; margin-top: 8px; font-style: italic; }
-  .mono {
-    font-family: ui-monospace, Menlo, Consolas, monospace;
-    color: #9fd8ff; background: rgba(78,168,222,.1);
-    padding: 1px 5px; border-radius: 4px; font-size: 13px; word-break: break-all;
+
+  /* ===== 小说卡片 ===== */
+  .boxes {
+    display: flex;
+    gap: 24px;
+    justify-content: center;
+    flex-wrap: wrap;
   }
-  .hl { color: #ffd88a; font-weight: 600; }
 
-  .answer-zone { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
-  .answer-zone > label { display: block; font-size: 12px; color: var(--dim); margin-bottom: 8px; }
-  .ans-row { display: flex; gap: 9px; }
-  .ans-row input {
-    flex: 1; padding: 11px 14px; border-radius: 8px;
-    border: 1px solid var(--line); background: #0d1319; color: var(--text);
-    font-size: 14px; font-family: inherit;
+  .box {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    width: 140px;
+    height: 140px;
+    border: 1px solid rgba(0, 255, 140, 0.35);
+    border-radius: 16px;
+    background: rgba(10, 18, 14, 0.85);
+    text-decoration: none;
+    color: #e8f5ee;
+    box-shadow: 0 0 16px rgba(0, 255, 140, 0.1);
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
   }
-  .ans-row input:focus { outline: none; border-color: var(--accent); }
-  .ans-row button {
-    padding: 11px 22px; border-radius: 8px; border: 1px solid var(--accent);
-    background: rgba(78,168,222,.12); color: var(--accent);
-    font-size: 14px; font-family: inherit; cursor: pointer; white-space: nowrap;
+  .box:hover {
+    transform: translateY(-3px);
+    border-color: #00ff8c;
+    box-shadow: 0 0 28px rgba(0, 255, 140, 0.4);
   }
-  .ans-row button:hover { background: rgba(78,168,222,.25); }
-  .ans-row button:disabled { opacity: .4; cursor: default; }
+  .box .label { font-size: 16px; letter-spacing: 1px; }
 
-  .hint-wrap { margin-top: 12px; }
-  .hint-btn {
-    background: none; border: 1px solid rgba(232,161,58,.35); border-radius: 6px;
-    color: var(--warn); font-size: 12px; cursor: pointer; padding: 6px 14px;
-    font-family: inherit;
+  .status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: #00ff8c;
   }
-  .hint-btn:hover { background: rgba(232,161,58,.1); }
-  .hint-btn:disabled { opacity: .3; cursor: default; }
-  .hint-item {
-    margin-top: 8px; font-size: 12.5px; color: #d8b878;
-    padding: 9px 13px; border-radius: 6px; background: rgba(232,161,58,.06);
-    border-left: 2px solid rgba(232,161,58,.4); line-height: 1.8;
+  .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #00ff8c;
+    box-shadow: 0 0 8px #00ff8c;
+    animation: blink 1.5s infinite;
   }
-  .hint-item .hnum { color: var(--warn); font-weight: 600; margin-right: 6px; }
 
-  .msg { margin-top: 10px; font-size: 13px; min-height: 20px; }
-  .msg.ok { color: var(--ok); }
-  .msg.err { color: var(--err); }
+  @keyframes blink { 50% { opacity: 0.3; } }
 
-  .ending { background: linear-gradient(160deg, #101c16, #0c1410);
-    border: 1px solid rgba(66,201,138,.35); border-radius: 12px; padding: 24px; margin-bottom: 16px; }
-  .ending h2 { color: var(--ok); font-size: 17px; margin-bottom: 14px; letter-spacing: 2px; }
-  .ending .e-body { font-size: 14px; line-height: 2.05; }
-  .ending .e-body p { margin-bottom: 9px; }
-  .ending .e-body em { color: #8fe3bb; font-style: normal; }
+  /* ===== 返回按钮 ===== */
+  .back {
+    position: relative;
+    margin-top: 44px;
+  }
+  .back a {
+    display: inline-block;
+    padding: 11px 36px;
+    font-size: 14px;
+    letter-spacing: 2px;
+    color: #00ff8c;
+    text-decoration: none;
+    border: 1px solid rgba(0, 255, 140, 0.4);
+    border-radius: 8px;
+    background: rgba(0, 255, 140, 0.06);
+    transition: background 0.25s, border-color 0.25s, box-shadow 0.25s;
+  }
+  .back a:hover {
+    background: rgba(0, 255, 140, 0.14);
+    border-color: #00ff8c;
+    box-shadow: 0 0 22px rgba(0, 255, 140, 0.3);
+  }
 
-  .foot { text-align: center; margin-top: 30px; font-size: 12px; color: var(--dim); line-height: 2; }
-  .foot a { color: var(--accent); text-decoration: none; }
-  .foot a:hover { text-decoration: underline; }
+  .bottom {
+    position: relative;
+    text-align: center;
+    font-size: 12px;
+    color: #4a6a58;
+    line-height: 2;
+    letter-spacing: 1px;
+    margin-top: 48px;
+  }
 
-  .hidden { display: none !important; }
-
-  @media (max-width: 560px) {
-    body { padding: 24px 12px 44px; }
-    .head h1 { font-size: 21px; letter-spacing: 5px; }
-    .ans-row { flex-direction: column; }
-    .ans-row button { width: 100%; }
-    .scene { padding: 15px; }
+  @media (max-width: 520px) {
+    body { padding-top: 56px; }
+    h1 { font-size: 28px; }
   }
 </style>
 <link rel="stylesheet" href="/android.css">
 <!--[if lt IE 10]><link rel="stylesheet" href="/legacy.css"><![endif]-->
 </head>
 <body>
-<div class="wrap">
+  <div class="top">
+    <h1>ARG 解謎</h1>
+    <p class="sub">沉浸式網頁解謎 · 從官網碎片裡拼出真相</p>
 
-  <div class="head">
-    <h1>校園失蹤</h1>
-    <div class="sub">ARG · 互動解謎　|　一個中學的失蹤案，線索全藏在檔案裡</div>
-  </div>
+    <!-- 小说列表：以后添加小说时，复制下面的 <a class="box"> 整块即可 -->
+    <div class="boxes">
+      <a class="box" href="/zh_tw/guide/games/arg-puzzle/campus-missing">
+        <span class="label">校園失蹤 · 未歸檔的學期</span>
+        <span class="status"><span class="dot"></span>線上遊玩</span>
+      </a>
+    </div>
 
-  <div class="disclaimer">
-    <strong>声明</strong>：本作品為虛構遊戲，遊戲人物、學校、事件<strong>純屬虛構</strong>，如有雷同純屬巧合。<br>
-    請在安全的前提下游玩，不要據此在現實中進入任何封閉場所。
-  </div>
-
-  <div class="brief">
-    <div class="b-title">案件簡報</div>
-    <div>
-      2024 年 11 月 18 日下午，市第三中學初二（3）班學生<strong>林知远</strong>失蹤。
-      那天下午學校停電，監控沒錄上。次日他沒來上課，電話關機。
-      警方在他儲物櫃裡找到手機，草稿箱裡留著一條沒發出去的簡訊。
+    <div class="back">
+      <a href="/zh_tw/guide/games">← 返回遊戲</a>
     </div>
   </div>
 
-  <div class="progress" id="progress"></div>
-  <div id="scenes"></div>
-
-  <div id="endingBox" class="hidden">
-    <div class="ending">
-      <h2>檔案終結</h2>
-      <div class="e-body" id="endingBody"></div>
+  <div>
+    <div class="bottom">
+      <div>zrfeng.top</div>
+      <div>© 2026 zrfeng.top — All Rights Reserved</div>
     </div>
   </div>
-
-  <div class="foot">
-    <div id="footNote">輸入答案後按 Enter 也可以提交。答案不分大小寫，空格和標點會自動忽略。</div>
-    <div style="margin-top:12px"><a href="/zh_tw/guide">← 返回導航站</a></div>
-  </div>
-
-</div>
-
-<script src="/zh_tw/guide/games/arg-puzzle/game-data.js"></script>
-<script>
-(function () {
-  'use strict';
-
-  if (typeof ARG_DATA === 'undefined') {
-    document.getElementById('scenes').innerHTML =
-      '<div class="scene"><div class="scene-body"><p>遊戲資料載入失敗，請重新整理重試。</p></div></div>';
-    return;
-  }
-
-  var scenes = ARG_DATA.scenes;
-  var current = 0;
-  var solved = [];
-  var hintShown = [];    // 每关已展开到第几级提示（0 = 未展开）
-
-  var scenesEl = document.getElementById('scenes');
-  var progressEl = document.getElementById('progress');
-
-  function normalize(s) {
-    return String(s == null ? '' : s)
-      .replace(/[\uff01-\uff5e]/g, function (ch) {
-        return String.fromCharCode(ch.charCodeAt(0) - 0xfee0);
-      })
-      .replace(/[\s\u3000]/g, '')
-      .replace(/[，。！？、；：""''（）《》【】·.,!?;:'"()\[\]<>\/\\_-]/g, '')
-      .toLowerCase();
-  }
-
-  function matches(input, answers) {
-    var v = normalize(input);
-    if (!v) return false;
-    for (var i = 0; i < answers.length; i++) {
-      if (normalize(answers[i]) === v) return true;
-    }
-    return false;
-  }
-
-  function renderProgress() {
-    var html = '';
-    for (var i = 0; i < scenes.length; i++) {
-      var cls = 'pstep';
-      if (solved[i]) cls += ' on';
-      else if (i === current) cls += ' cur';
-      html += '<div class="' + cls + '"></div>';
-    }
-    progressEl.innerHTML = html;
-  }
-
-  function render() {
-    var html = '';
-    for (var i = 0; i <= current && i < scenes.length; i++) {
-      var sc = scenes[i];
-      html += '<div class="scene">';
-      html += '<div class="scene-title"><span>' + sc.title + '</span>' +
-              '<span class="prog">' + (i + 1) + ' / ' + scenes.length + '</span></div>';
-      html += '<div class="scene-body">' + sc.body + '</div>';
-
-      if (sc.clues) {
-        for (var j = 0; j < sc.clues.length; j++) {
-          var c = sc.clues[j];
-          html += '<div class="clue">';
-          if (c.tag) html += '<div class="cl-tag">' + c.tag + '</div>';
-          html += '<div>' + c.text + '</div>';
-          if (c.note) html += '<div class="note">' + c.note + '</div>';
-          html += '</div>';
-        }
-      }
-
-      if (solved[i]) {
-        html += '<div class="msg ok">✓ 已解開' + (sc.solvedText ? '：' + sc.solvedText : '') + '</div>';
-      } else if (i === current) {
-        html += '<div class="answer-zone">';
-        html += '<label>輸入答案</label>';
-        html += '<div class="ans-row">';
-        html += '<input type="text" id="ansInput" autocomplete="off" placeholder="' +
-                (sc.placeholder || '在這裡輸入…') + '">';
-        html += '<button type="button" id="ansBtn">提交</button>';
-        html += '</div>';
-        if (sc.hints && sc.hints.length) {
-          html += '<div class="hint-wrap">';
-          html += '<button type="button" class="hint-btn" id="hintBtn">卡住了？看提示</button>';
-          html += '<div id="hintList"></div>';
-          html += '</div>';
-        }
-        html += '<div class="msg" id="ansMsg"></div>';
-        html += '</div>';
-      }
-      html += '</div>';
-    }
-    scenesEl.innerHTML = html;
-    renderProgress();
-    bindCurrent();
-  }
-
-  /** 已展开的提示恢复显示 */
-  function restoreHints() {
-    var list = document.getElementById('hintList');
-    var btn = document.getElementById('hintBtn');
-    if (!list || !btn) return;
-    var sc = scenes[current];
-    var n = hintShown[current] || 0;
-    var html = '';
-    for (var k = 0; k < n; k++) {
-      html += '<div class="hint-item"><span class="hnum">提示 ' + (k + 1) + '</span>' +
-              sc.hints[k] + '</div>';
-    }
-    list.innerHTML = html;
-    if (n >= sc.hints.length) {
-      btn.textContent = '提示已全部展開';
-      btn.disabled = true;
-    } else {
-      btn.textContent = n === 0 ? '卡住了？看提示' : '再看一條提示（' + (n + 1) + '/' + sc.hints.length + '）';
-    }
-  }
-
-  function bindCurrent() {
-    var input = document.getElementById('ansInput');
-    var btn = document.getElementById('ansBtn');
-    var msg = document.getElementById('ansMsg');
-    var hintBtn = document.getElementById('hintBtn');
-
-    if (hintBtn) {
-      hintBtn.onclick = function () {
-        var sc = scenes[current];
-        hintShown[current] = Math.min((hintShown[current] || 0) + 1, sc.hints.length);
-        restoreHints();
-      };
-      restoreHints();
-    }
-
-    if (!input || !btn) return;
-
-    function submit() {
-      var sc = scenes[current];
-      if (matches(input.value, sc.answers)) {
-        solved[current] = true;
-        msg.className = 'msg ok';
-        msg.textContent = '✓ 正確';
-        btn.disabled = true;
-        setTimeout(function () {
-          if (current < scenes.length - 1) {
-            current++;
-            render();
-            window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-          } else {
-            render();
-            showEnding();
-          }
-        }, 520);
-      } else {
-        msg.className = 'msg err';
-        msg.textContent = '✗ 不對，再想想。真的不行就點上面的提示。';
-        input.select();
-      }
-    }
-
-    btn.onclick = submit;
-    input.onkeydown = function (e) {
-      if (e.key === 'Enter' || e.keyCode === 13) { e.preventDefault(); submit(); }
-    };
-    setTimeout(function () { try { input.focus(); } catch (e) {} }, 60);
-  }
-
-  function showEnding() {
-    var box = document.getElementById('endingBox');
-    var body = document.getElementById('endingBody');
-    body.innerHTML = ARG_DATA.ending;
-    box.classList.remove('hidden');
-    document.getElementById('footNote').textContent = '恭喜通關。謝謝你把這段檔案讀完。';
-    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
-  }
-
-  render();
-})();
-</script>
-<script src="/status.js" defer></script>
+  <script src="/status.js" defer></script>
 </body>
 </html>
