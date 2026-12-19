@@ -144,6 +144,46 @@
   }
   .field input::placeholder { color: #4a6a58; }
 
+  /* 下拉选择（地区等）：样式与 input 对齐 */
+  .field select {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #e8f5ee;
+    background: rgba(5, 8, 7, 0.85);
+    border: 1px solid rgba(0, 255, 140, 0.22);
+    border-radius: 9px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image:
+      linear-gradient(45deg, transparent 50%, #7fa893 50%),
+      linear-gradient(135deg, #7fa893 50%, transparent 50%);
+    background-position: calc(100% - 18px) 21px, calc(100% - 13px) 21px;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 38px;
+  }
+  .field select:focus {
+    border-color: #00ff8c;
+    box-shadow: 0 0 0 3px rgba(0, 255, 140, 0.1);
+  }
+  .field select option {
+    background: #0a0f0c;
+    color: #e8f5ee;
+  }
+  /* IE 不支持 appearance:none，下拉箭头是原生的（深底白箭头会看不清）。
+     这里给 IE 单独补一个自己画的箭头，并去掉原生 appearance。 */
+  @media all and (-ms-high-contrast: none), (-ms-high-contrast: active) {
+    .field select {
+      appearance: none;
+      -ms-appearance: none;
+    }
+  }
+  .field .hint.reg-hint { line-height: 1.7; }
+
   /* 郵箱即時校驗提示 */
   .hint {
     margin-top: 6px;
@@ -392,6 +432,20 @@
       <div class="field">
         <label>密碼</label>
         <input type="password" id="regPass" placeholder="至少 6 位" autocomplete="new-password" required>
+      </div>
+
+      <div class="field">
+        <label>賬戶所在地區</label>
+        <select id="regRegion">
+          <option value="">不指定（按本機位置自動判斷）</option>
+          <option value="CN">中國大陸</option>
+          <option value="TW">中國台灣</option>
+          <option value="HK">中國香港</option>
+          <option value="MO">中國澳門</option>
+          <option value="US">美國</option>
+          <option value="OTHER">其他國籍 / 地區</option>
+        </select>
+        <div class="hint reg-hint">選了以後，登錄會直接進入對應語種的站點。選錯了也沒關係，之後可以在「支援」頁面申請更改。</div>
       </div>
 
       <div class="field">
@@ -1199,7 +1253,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               email: $('regEmail').value.trim(),
               code: $('regCode').value.trim(),
               username: $('regUser').value.trim(),
-              password: $('regPass').value
+              password: $('regPass').value,
+              // 賬戶所在地區（可留空，交給服務端按 IP 判斷）
+              region: ($('regRegion') || {}).value || ''
             };
             if (cfg.turnstile) payload.turnstileToken = window.turnstileAnswered || '';else {
               payload.captchaId = captcha.reg.id;

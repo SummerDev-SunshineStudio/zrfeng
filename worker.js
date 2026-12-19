@@ -1819,6 +1819,18 @@ async function handleRegister(env, request, ip) {
     return json({ ok: false, message: '密码过长' }, 400);
   }
 
+  // 账户地区（注册时自选）。
+  // 选了就以用户的选择为准（这才是用户填的，比 IP 推断准）；
+  // 没选则留空，之后由 IP 国家兜底。
+  const pickedRegion = String(body.region || '').trim().toUpperCase();
+  let region = '';
+  if (pickedRegion) {
+    if (!SITE_REGIONS.some((r) => r.id === pickedRegion)) {
+      return json({ ok: false, message: '地区选择无效' }, 400);
+    }
+    region = pickedRegion;
+  }
+
   // 校验验证码
   const rec = await env.USERS.get('code:' + email, 'json');
   if (!rec) return json({ ok: false, message: '验证码已过期，请重新获取' }, 400);
@@ -1863,6 +1875,15 @@ async function handleRegister(env, request, ip) {
   await putUser(env, user);
   await env.USERS.delete('code:' + email);
 
+  // 写地区偏好（选了才有）
+  if (region) {
+    try {
+      await putPref(env, username, { region });
+    } catch {
+      /* 偏好写失败不影响注册本身 */
+    }
+  }
+
   // 累加该 IP 的注册计数（永不过期）：用来判断「这个网络下已经有号了」
   if (ip) {
     try {
@@ -1888,10 +1909,25 @@ async function handleRegister(env, request, ip) {
   }
 
   const { cookie } = await createSession(env, user);
+
+  // 和 /api/login 一致：按账户地区决定注册完进哪个语种站。
+  // 用户在注册时选了地区 → 直接进对应站点；没选则按 IP 推断。
+  const site = await siteForUser(env, user, request);
+  const headers = new Headers();
+  headers.append('Set-Cookie', cookie);
+  if (site.lang) headers.append('Set-Cookie', langCookieHeader(site.lang));
+
   return json(
-    { ok: true, message: '注册成功', user: { username, email, isAdmin: false } },
+    {
+      ok: true,
+      message: '注册成功',
+      user: { username, email, isAdmin: false },
+      region: site.region,
+      // 登录页拿到它就直接跳过去：'/zh_cn/' 或 '/en_us/'
+      site: site.path,
+    },
     200,
-    { 'Set-Cookie': cookie }
+    headers
   );
 }
 

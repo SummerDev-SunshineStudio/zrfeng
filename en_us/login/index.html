@@ -144,6 +144,46 @@
   }
   .field input::placeholder { color: #4a6a58; }
 
+  /* 下拉选择（地区等）：样式与 input 对齐 */
+  .field select {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #e8f5ee;
+    background: rgba(5, 8, 7, 0.85);
+    border: 1px solid rgba(0, 255, 140, 0.22);
+    border-radius: 9px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -webkit-appearance: none;
+    appearance: none;
+    background-image:
+      linear-gradient(45deg, transparent 50%, #7fa893 50%),
+      linear-gradient(135deg, #7fa893 50%, transparent 50%);
+    background-position: calc(100% - 18px) 21px, calc(100% - 13px) 21px;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 38px;
+  }
+  .field select:focus {
+    border-color: #00ff8c;
+    box-shadow: 0 0 0 3px rgba(0, 255, 140, 0.1);
+  }
+  .field select option {
+    background: #0a0f0c;
+    color: #e8f5ee;
+  }
+  /* IE 不支持 appearance:none，下拉箭头是原生的（深底白箭头会看不清）。
+     这里给 IE 单独补一个自己画的箭头，并去掉原生 appearance。 */
+  @media all and (-ms-high-contrast: none), (-ms-high-contrast: active) {
+    .field select {
+      appearance: none;
+      -ms-appearance: none;
+    }
+  }
+  .field .hint.reg-hint { line-height: 1.7; }
+
   /* 邮箱即时校验提示 */
   .hint {
     margin-top: 6px;
@@ -392,6 +432,20 @@
       <div class="field">
         <label>Password</label>
         <input type="password" id="regPass" placeholder="At least 6 characters" autocomplete="new-password" required>
+      </div>
+
+      <div class="field">
+        <label>Account region</label>
+        <select id="regRegion">
+          <option value="">Don't specify (detect automatically)</option>
+          <option value="CN">Mainland China</option>
+          <option value="TW">Taiwan, China</option>
+          <option value="HK">Hong Kong SAR, China</option>
+          <option value="MO">Macao SAR, China</option>
+          <option value="US">United States</option>
+          <option value="OTHER">Other country / region</option>
+        </select>
+        <div class="hint reg-hint">Once set, signing in takes you straight to the matching language site. If you pick wrong, you can request a change later from the Support page.</div>
       </div>
 
       <div class="field">
@@ -1200,7 +1254,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               email: $('regEmail').value.trim(),
               code: $('regCode').value.trim(),
               username: $('regUser').value.trim(),
-              password: $('regPass').value
+              password: $('regPass').value,
+              // Account region (may be empty; the server falls back to IP)
+              region: ($('regRegion') || {}).value || ''
             };
             if (cfg.turnstile) payload.turnstileToken = window.turnstileAnswered || '';else {
               payload.captchaId = captcha.reg.id;

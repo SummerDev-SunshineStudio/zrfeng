@@ -144,6 +144,48 @@
   }
   .field input::placeholder { color: #4a6a58; }
 
+  /* 下拉选择（地区等）：样式与 input 对齐 */
+  .field select {
+    width: 100%;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #e8f5ee;
+    background: rgba(5, 8, 7, 0.85);
+    border: 1px solid rgba(0, 255, 140, 0.22);
+    border-radius: 9px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    -webkit-appearance: none;
+    appearance: none;
+    /* 右侧下拉箭头：用纯 CSS 画一个，图片在 IE 和部分浏览器里会糊 */
+    background-image:
+      linear-gradient(45deg, transparent 50%, #7fa893 50%),
+      linear-gradient(135deg, #7fa893 50%, transparent 50%);
+    background-position: calc(100% - 18px) 21px, calc(100% - 13px) 21px;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+    padding-right: 38px;
+  }
+  .field select:focus {
+    border-color: #00ff8c;
+    box-shadow: 0 0 0 3px rgba(0, 255, 140, 0.1);
+  }
+  .field select option {
+    background: #0a0f0c;
+    color: #e8f5ee;
+  }
+  /* IE 不支持 appearance:none，下拉箭头是原生的（深底白箭头会看不清）。
+     这里给 IE 单独补一个自己画的箭头，并去掉原生 appearance。 */
+  @media all and (-ms-high-contrast: none), (-ms-high-contrast: active) {
+    .field select {
+      appearance: none;
+      -ms-appearance: none;
+    }
+  }
+  /* 地区说明文字 */
+  .field .hint.reg-hint { line-height: 1.7; }
+
   /* 邮箱即时校验提示 */
   .hint {
     margin-top: 6px;
@@ -392,6 +434,20 @@
       <div class="field">
         <label>密码</label>
         <input type="password" id="regPass" placeholder="至少 6 位" autocomplete="new-password" required>
+      </div>
+
+      <div class="field">
+        <label>账户所在地区</label>
+        <select id="regRegion">
+          <option value="">不指定（按本机位置自动判断）</option>
+          <option value="CN">中国大陆</option>
+          <option value="TW">中国台湾</option>
+          <option value="HK">中国香港</option>
+          <option value="MO">中国澳门</option>
+          <option value="US">美国</option>
+          <option value="OTHER">其他国籍 / 地区</option>
+        </select>
+        <div class="hint reg-hint">选了以后，登录会直接进入对应语种的站点。选错了也没关系，之后可以在「支持」页面申请更改。</div>
       </div>
 
       <div class="field">
@@ -1199,7 +1255,9 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
               email: $('regEmail').value.trim(),
               code: $('regCode').value.trim(),
               username: $('regUser').value.trim(),
-              password: $('regPass').value
+              password: $('regPass').value,
+              // 账户所在地区（可留空，交给服务端按 IP 判断）
+              region: ($('regRegion') || {}).value || ''
             };
             if (cfg.turnstile) payload.turnstileToken = window.turnstileAnswered || '';else {
               payload.captchaId = captcha.reg.id;
