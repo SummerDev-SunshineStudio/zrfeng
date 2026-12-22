@@ -43,6 +43,18 @@ const CODE_COOLDOWN = 60;
 /** 设备登录票据有效期（秒）：10 分钟 */
 const DEVLOGIN_TTL = 10 * 60;
 
+/* ---------------- 主站精简模式 ----------------
+ * true  → 全站只保留主站首页（/zh_cn/），根路径直接跳到这里；
+ *         其余页面、脚本、样式、文档、素材一律 404，语种分流和地区跳转都不再生效。
+ * false → 恢复完整站点，所有原有路由与页面原样回来。
+ *
+ * 需要临时进管理后台 / 通知板块时，把这里改回 false 再部署即可，其他逻辑不用动。
+ */
+const MAIN_SITE_ONLY = true;
+const MAIN_SITE_HOME = '/zh_cn/';
+/** 首页自身需要的兜底资源（IE 补齐脚本、旧浏览器样式），除此之外全部隐藏 */
+const MAIN_SITE_ASSETS = ['/legacy-polyfill.js', '/legacy.css', '/favicon.ico', '/robots.txt'];
+
 /* ---------------- 账户锁定 ----------------
  * 两次独立的失败计数：
  *   登录密码错 3 次   → 锁定 10 分钟
@@ -6236,6 +6248,93 @@ function notFoundPageHtml(lang) {
 }
 
 /** 404 响应（状态码就是 404，不缓存） */
+/**
+ * 主站精简模式下的入口闸门。
+ *
+ * 只放行 /zh_cn/ 首页和它自己用到的兜底资源；其余请求一律回 404。
+ * 返回 Response 表示已经处理完；返回 null 表示交给后面的原有逻辑。
+ *
+ * 为什么把静态资源也挡掉：站点里的旧页面、习题库、脚本全都在仓库里，
+ * 只挡「页面」的话，知道旧地址的人仍能直接拿到文件。这里按路径白名单放行。
+ */
+function handleMainOnlyGate(request, url) {
+  if (!MAIN_SITE_ONLY) return null;
+  const path = url.pathname;
+
+  // 根路径、/index.html、不带斜杠的 /zh_cn → 统一落到主站首页。
+  // 用 302 + no-store：以后关掉精简模式时，浏览器不会把这条跳转记死。
+  if (path === '/' || path === '/index.html' || path === '/zh_cn') {
+    return redirectTo(MAIN_SITE_HOME, null, 302);
+  }
+
+  // 首页本体：放行。顺手去掉 ?lang= —— 否则后面的语种跳转会把访客带去隐藏站。
+  if (path === MAIN_SITE_HOME || path === '/zh_cn/index.html') {
+    if (url.searchParams.has('lang')) {
+      const clean = new URL(url.toString());
+      clean.searchParams.delete('lang');
+      return redirectTo(clean.toString(), null, 302);
+    }
+    return null;
+  }
+
+  // 首页自己依赖的兜底资源
+  if (MAIN_SITE_ASSETS.indexOf(path) >= 0) return null;
+
+  // 其余一切（页面、脚本、样式、文档、素材）都当作不存在。
+  return new Response(request.method === 'HEAD' ? null : mainOnlyHiddenHtml(), {
+    status: 404,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-robots-tag': 'noindex',
+    },
+  });
+}
+
+/** 精简模式下的 404 页，和最简首页同一套暖纸色视觉 */
+function mainOnlyHiddenHtml() {
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>页面不存在 · Summer 的个人站点</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px;
+  background-color:#FAF9F5;
+  background-image:radial-gradient(ellipse 55% 45% at 12% -5%,rgba(217,119,87,.10),transparent 70%);
+  color:#141413;line-height:1.65;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif}
+.box{max-width:420px;text-align:center}
+.code{font-family:Georgia,"Times New Roman","Songti SC",serif;font-size:64px;font-weight:500;
+  line-height:1;color:#D97757;letter-spacing:2px}
+h1{font-family:Georgia,"Times New Roman","Songti SC",serif;font-size:24px;font-weight:500;
+  color:#141413;margin:22px 0 8px}
+p{font-size:14px;color:#8A867C}
+a{display:inline-block;margin-top:26px;padding:11px 26px;border-radius:999px;
+  background:#D97757;color:#FFFEFB;font-size:14px;text-decoration:none}
+a:active{background:#C15F3C}
+@media (prefers-color-scheme:dark){
+  body{background-color:#1B1A19;color:#F0EEE6}
+  h1{color:#F5F4EF}
+  p{color:#9A958A}
+}
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="code">404</div>
+    <h1>这个页面不存在</h1>
+    <p>它可能已被移走，或者从未公开。</p>
+    <a href="${MAIN_SITE_HOME}">返回首页</a>
+  </div>
+</body>
+</html>`;
+}
+
 function notFoundResponse(request, path) {
   return new Response(notFoundPageHtml(langForPath(request, path)), {
     status: 404,
@@ -7569,6 +7668,13 @@ async function handleRequest(request, env) {
         try { console.error('[api]', request.url, e && e.stack ? e.stack : e); } catch { /* 忽略 */ }
         return json({ ok: false, message: '服务器内部错误' }, 500);
       }
+    }
+
+    // 主站精简模式：非 API 请求先过闸门，只留主站首页。
+    // 关掉 MAIN_SITE_ONLY 时这里直接放行，后面的原有逻辑完全不变。
+    if (method === 'GET' || method === 'HEAD') {
+      const mainOnly = handleMainOnlyGate(request, url);
+      if (mainOnly) return mainOnly;
     }
 
     // 非 API：先处理语种与地区跳转，再原样交给静态资源
