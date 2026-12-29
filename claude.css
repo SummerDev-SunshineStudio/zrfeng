@@ -1,0 +1,184 @@
+/* ============================================================================
+   claude.css · 全站 Claude 换肤
+   ----------------------------------------------------------------------------
+   旧页面（资源库 / 工单 / 登录等）都由 android.css 的 --md-* Material 变量驱动。
+   本文件在页面样式之后加载（由 Worker 注入到 </head> 前），只需把整套变量
+   重定义成 Claude 暖纸色板，即可整站换肤，不用逐页修改。
+   · 暖纸色 #FAF9F5 / 赤陶橙 #D97757 / 炭黑 #141413 / 卡其描边 #E6E2D7
+   · 衬线标题（Georgia / 宋体栈）
+   · 深色模式跟随系统（旧主题没有深色变量，这里补齐）
+   ============================================================================ */
+
+/* ---------- 亮色（默认，覆盖 android 主题变量） ---------- */
+html[data-theme="android"],
+html[data-theme="light"],
+html[data-theme="dark"],
+html {
+  color-scheme: light;
+
+  --md-surface: #FAF9F5;
+  --md-surface-1: #F3F0E8;
+  --md-surface-2: #EFEBE0;
+  --md-surface-3: #EAE6DA;
+  --md-surface-4: #E6E2D7;
+
+  --md-on-surface: #141413;
+  --md-on-surface-var: #57534E;
+
+  --md-primary: #C15F3C;
+  --md-on-primary: #FFFEFB;
+  --md-primary-container: rgba(217, 119, 87, .14);
+  --md-on-primary-container: #7A3A22;
+
+  --md-outline: #8A867C;
+  --md-outline-var: #E6E2D7;
+
+  --md-error: #B4442E;
+  --md-error-container: rgba(180, 68, 46, .12);
+
+  --md-ripple: rgba(217, 119, 87, .14);
+  --md-elev1: 0 1px 2px rgba(20, 20, 19, .04), 0 1px 3px 1px rgba(20, 20, 19, .03);
+  --md-elev2: 0 1px 2px rgba(20, 20, 19, .05), 0 2px 6px 2px rgba(20, 20, 19, .04);
+  --md-elev3: 0 4px 8px 3px rgba(20, 20, 19, .06), 0 1px 3px rgba(20, 20, 19, .08);
+
+  --bg: #FAF9F5;
+  --fg: #141413;
+  --muted: #57534E;
+  --accent: #C15F3C;
+  --ad: rgba(217, 119, 87, .10);
+  --ag: rgba(217, 119, 87, .22);
+  --warm: #8A5000;
+}
+
+/* ---------- 全局底色与字体 ---------- */
+html[data-theme="android"] body,
+html body {
+  background-color: #FAF9F5 !important;
+  background-image:
+    radial-gradient(ellipse 55% 45% at 12% -5%, rgba(217, 119, 87, .10), transparent 70%),
+    radial-gradient(ellipse 45% 40% at 95% 105%, rgba(217, 119, 87, .06), transparent 70%) !important;
+  color: #141413 !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif !important;
+}
+
+/* 标题走衬线，Claude 式排版 */
+h1, h2, h3:not(.sl-t) {
+  font-family: Georgia, "Times New Roman", "Songti SC", "Noto Serif SC", "SimSun", serif !important;
+  font-weight: 500 !important;
+  letter-spacing: -.3px;
+}
+h1, h2, h3 { color: #141413 !important; }
+
+/* 链接与强调色 */
+a { color: #C15F3C; }
+a:hover { color: #A84E2F; }
+
+::selection { background: rgba(217, 119, 87, .22); }
+
+/* ---------- 常见部件的 Claude 化 ---------- */
+html[data-theme="android"] button,
+html button,
+button {
+  border-radius: 999px;
+  font-family: inherit;
+}
+html[data-theme="android"] .card,
+.card,
+[class*="card"] {
+  border-color: #E6E2D7 !important;
+  box-shadow: 0 1px 2px rgba(20, 20, 19, .03), 0 10px 30px rgba(20, 20, 19, .035) !important;
+}
+
+/* ---------- 顶部状态栏（#dsh-status-bar） ---------- */
+html[data-theme="android"] #dsh-status-bar,
+#dsh-status-bar {
+  background: rgba(250, 249, 245, .92) !important;
+  border-bottom: 1px solid #E6E2D7 !important;
+  color: #141413 !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+html[data-theme="android"] #dsh-status-bar .sb-btn,
+#dsh-status-bar .sb-btn {
+  color: #57534E !important;
+}
+html[data-theme="android"] #dsh-status-bar .sb-btn:hover,
+#dsh-status-bar .sb-btn:hover,
+html[data-theme="android"] #dsh-status-bar .sb-btn:active,
+#dsh-status-bar .sb-btn:active {
+  background: rgba(217, 119, 87, .12) !important;
+  color: #C15F3C !important;
+}
+html[data-theme="android"] #dsh-status-bar a.sb-text,
+#dsh-status-bar a.sb-text { color: #C15F3C !important; }
+
+/* ---------- 深色模式（跟随系统；旧主题没有深色，这里补齐） ---------- */
+@media (prefers-color-scheme: dark) {
+  html[data-theme="android"],
+  html[data-theme="light"],
+  html[data-theme="dark"],
+  html {
+    color-scheme: dark;
+
+    --md-surface: #1B1A19;
+    --md-surface-1: #232220;
+    --md-surface-2: #2A2825;
+    --md-surface-3: #31302C;
+    --md-surface-4: #3A3834;
+
+    --md-on-surface: #F0EEE6;
+    --md-on-surface-var: #C9C5BA;
+
+    --md-primary: #E08A6C;
+    --md-on-primary: #2B140C;
+    --md-primary-container: rgba(224, 138, 108, .16);
+    --md-on-primary-container: #F5D8CB;
+
+    --md-outline: #9A958A;
+    --md-outline-var: #3A3834;
+
+    --md-error: #E07B6C;
+    --md-error-container: rgba(224, 123, 108, .15);
+
+    --md-ripple: rgba(224, 138, 108, .16);
+    --md-elev1: 0 1px 2px rgba(0, 0, 0, .25), 0 1px 3px 1px rgba(0, 0, 0, .2);
+    --md-elev2: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 6px 2px rgba(0, 0, 0, .22);
+    --md-elev3: 0 4px 8px 3px rgba(0, 0, 0, .3), 0 1px 3px rgba(0, 0, 0, .35);
+
+    --bg: #1B1A19;
+    --fg: #F0EEE6;
+    --muted: #C9C5BA;
+    --accent: #E08A6C;
+    --ad: rgba(224, 138, 108, .12);
+    --ag: rgba(224, 138, 108, .25);
+    --warm: #E0A06C;
+  }
+
+  html[data-theme="android"] body,
+  html body {
+    background-color: #1B1A19 !important;
+    background-image:
+      radial-gradient(ellipse 55% 45% at 12% -5%, rgba(217, 119, 87, .10), transparent 70%),
+      radial-gradient(ellipse 45% 40% at 95% 105%, rgba(217, 119, 87, .05), transparent 70%) !important;
+    color: #F0EEE6 !important;
+  }
+  h1, h2, h3 { color: #F5F4EF !important; }
+  a { color: #E08A6C; }
+  a:hover { color: #F0A88C; }
+  .card, [class*="card"] {
+    border-color: #3A3834 !important;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 10px 30px rgba(0, 0, 0, .18) !important;
+  }
+  html[data-theme="android"] #dsh-status-bar,
+  #dsh-status-bar {
+    background: rgba(27, 26, 25, .92) !important;
+    border-bottom-color: #3A3834 !important;
+    color: #F0EEE6 !important;
+  }
+  html[data-theme="android"] #dsh-status-bar .sb-btn,
+  #dsh-status-bar .sb-btn { color: #C9C5BA !important; }
+  html[data-theme="android"] #dsh-status-bar a.sb-text,
+  #dsh-status-bar a.sb-text { color: #E08A6C !important; }
+  ::selection { background: rgba(224, 138, 108, .3); }
+}

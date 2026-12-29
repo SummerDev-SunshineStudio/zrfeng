@@ -61,7 +61,7 @@ const MAIN_SITE_ASSETS = ['/legacy-polyfill.js', '/legacy.css', '/favicon.ico', 
  */
 const MAIN_SITE_OPEN_SECTIONS = ['file', 'chat', 'tickets', 'login', 'projects'];
 const MAIN_SITE_OPEN_LANGS = ['zh_cn', 'zh_tw', 'en_us'];
-const MAIN_SITE_OPEN_ASSETS = ['/status.js', '/android.css'];
+const MAIN_SITE_OPEN_ASSETS = ['/status.js', '/android.css', '/claude.css'];
 
 
 /* ---------------- 账户锁定 ----------------
@@ -6506,6 +6506,29 @@ a:active{background:#C15F3C}
 </html>`;
 }
 
+/**
+ * 给旧板块页面（资源库 / 工单 / 登录等）注入 claude.css，整站换肤。
+ * 旧页面的配色全部由 android.css 的 --md-* Material 变量驱动，
+ * claude.css 在其后加载并重定义整套变量即可换肤，无需逐页修改。
+ * 聊天室 / 我的项目页 / 首页已是原生 Claude 风格，不注入。
+ */
+const CLAUDE_THEME_SECTIONS = ['file', 'tickets', 'login'];
+async function maybeInjectClaudeTheme(request, path, res) {
+  const method = request.method;
+  if (method !== 'GET' && method !== 'HEAD') return res;
+  const ct = (res.headers.get('content-type') || '');
+  if (ct.indexOf('text/html') < 0) return res;
+  const parts = path.split('/');
+  if (parts.length < 3 || CLAUDE_THEME_SECTIONS.indexOf(parts[2]) < 0) return res;
+  let html = method === 'HEAD' ? null : await res.text();
+  const headers = new Headers(res.headers);
+  headers.delete('content-length');
+  if (html && html.indexOf('/claude.css') < 0) {
+    html = html.replace('</head>', '<link rel="stylesheet" href="/claude.css"></head>');
+  }
+  return new Response(html, { status: res.status, statusText: res.statusText, headers });
+}
+
 /** 精简模式下的 404 页，和最简首页同一套暖纸色视觉 */
 function mainOnlyHiddenHtml() {
   return `<!DOCTYPE html>
@@ -7935,7 +7958,7 @@ async function handleRequest(request, env) {
       ) {
         return notFoundResponse(request, path);
       }
-      return assetRes;
+      return await maybeInjectClaudeTheme(request, path, assetRes);
     }
     return new Response('Not Found', { status: 404 });
 }
