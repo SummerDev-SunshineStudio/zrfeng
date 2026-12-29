@@ -1399,5 +1399,26 @@ function _asyncToGenerator(n) { return function () { var t = this, e = arguments
   })()();
 })();</script>
   <script src="/status.js" defer></script>
+<script>
+/* 站点账户业务已停机：点「发送验证码」/「登录」直接弹浏览器提示，不再走原流程。
+   捕获阶段拦截，抢在页面原有监听器之前；聊天室身份（/zh_cn/chat/auth/）不受影响。 */
+(function () {
+  var MSG = '发送失败，业务停机';
+  var IDS = { btnSendCode: 1, btnLogin: 1 };
+  function blocked(id) { return IDS[id]; }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    while (t && t !== document) {
+      if (t.id && blocked(t.id)) {
+        if (e.stopPropagation) e.stopPropagation(); else e.cancelBubble = true;
+        if (e.preventDefault) e.preventDefault(); else e.returnValue = false;
+        alert(MSG);
+        return;
+      }
+      t = t.parentNode || t.parentElement;
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
