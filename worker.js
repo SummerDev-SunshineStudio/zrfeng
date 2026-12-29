@@ -54,6 +54,15 @@ const MAIN_SITE_ONLY = true;
 const MAIN_SITE_HOME = '/zh_cn/';
 /** 首页自身需要的兜底资源（IE 补齐脚本、旧浏览器样式），除此之外全部隐藏 */
 const MAIN_SITE_ASSETS = ['/legacy-polyfill.js', '/legacy.css', '/favicon.ico', '/robots.txt'];
+/**
+ * 首页「我的项目」菜单对外开放的板块（资源库 / 聊天室 / 工单 / 登录）。
+ * 三语镜像同规则放行；聊天室另有大陆 IP 拦截（见 handleMainOnlyGate）。
+ * status.js / android.css 是这些页面的公共依赖，一并放行。
+ */
+const MAIN_SITE_OPEN_SECTIONS = ['file', 'chat', 'tickets', 'login'];
+const MAIN_SITE_OPEN_LANGS = ['zh_cn', 'zh_tw', 'en_us'];
+const MAIN_SITE_OPEN_ASSETS = ['/status.js', '/android.css'];
+
 
 /* ---------------- 账户锁定 ----------------
  * 两次独立的失败计数：
@@ -5709,7 +5718,7 @@ const REGION_GATE_ENABLED = false;
  * 只是关掉中文站这一个入口：/en_us/chat 一直在，相关 API（/api/chat*）
  * 也不动 —— 英文站还要用，而且服务端身份只认 session，不认语种。
  */
-const ZH_CHAT_ENABLED = false;
+const ZH_CHAT_ENABLED = true;
 
 /** 控制台「所在地区」里可选的地区 → 语种。加新地区只改这一张表 */
 /* 站点语种地区表 —— 加地区只改这里。
@@ -6277,6 +6286,33 @@ function handleMainOnlyGate(request, url) {
     return null;
   }
 
+  // 「我的项目」菜单放行的板块：/zh_cn/file/ 等，前缀匹配覆盖板块下所有子页
+  // （习题库 / 小说 / 工单列表等）。三语镜像同规则。
+  for (let li = 0; li < MAIN_SITE_OPEN_LANGS.length; li++) {
+    for (let si = 0; si < MAIN_SITE_OPEN_SECTIONS.length; si++) {
+      const prefix = '/' + MAIN_SITE_OPEN_LANGS[li] + '/' + MAIN_SITE_OPEN_SECTIONS[si];
+      if (path === prefix || path.indexOf(prefix + '/') === 0) {
+        // 聊天室：中国大陆访问直接挡下（服务端按 Cloudflare 地区判断，
+        // 改浏览器语言 / UA 都绕不过）。
+        if (MAIN_SITE_OPEN_SECTIONS[si] === 'chat' &&
+            request.cf && request.cf.country === 'CN') {
+          return new Response(request.method === 'HEAD' ? null : mainOnlyRegionHtml(), {
+            status: 403,
+            headers: {
+              'content-type': 'text/html; charset=utf-8',
+              'cache-control': 'no-store',
+              'x-robots-tag': 'noindex',
+            },
+          });
+        }
+        return null;
+      }
+    }
+  }
+
+  // 板块页面共同依赖的公共资源
+  if (MAIN_SITE_OPEN_ASSETS.indexOf(path) >= 0) return null;
+
   // 首页自己依赖的兜底资源
   if (MAIN_SITE_ASSETS.indexOf(path) >= 0) return null;
 
@@ -6289,6 +6325,50 @@ function handleMainOnlyGate(request, url) {
       'x-robots-tag': 'noindex',
     },
   });
+}
+
+/** 聊天室的地区拦截页，同一套暖纸色视觉 */
+function mainOnlyRegionHtml() {
+  return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>无法访问 · Summer 的个人站点</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px;
+  background-color:#FAF9F5;
+  background-image:radial-gradient(ellipse 55% 45% at 12% -5%,rgba(217,119,87,.10),transparent 70%);
+  color:#141413;line-height:1.65;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif}
+.box{max-width:420px;text-align:center}
+.code{font-family:Georgia,"Times New Roman","Songti SC",serif;font-size:64px;font-weight:500;
+  line-height:1;color:#D97757;letter-spacing:2px}
+h1{font-family:Georgia,"Times New Roman","Songti SC",serif;font-size:24px;font-weight:500;
+  color:#141413;margin:22px 0 8px}
+p{font-size:14px;color:#8A867C}
+a{display:inline-block;margin-top:26px;padding:11px 26px;border-radius:999px;
+  background:#D97757;color:#FFFEFB;font-size:14px;text-decoration:none}
+a:active{background:#C15F3C}
+@media (prefers-color-scheme:dark){
+  body{background-color:#1B1A19;color:#F0EEE6}
+  h1{color:#F5F4EF}
+  p{color:#9A958A}
+}
+</style>
+</head>
+<body>
+  <div class="box">
+    <div class="code">403</div>
+    <h1>聊天室暂不对当前地区开放</h1>
+    <p>根据站点规定，聊天室不向中国大陆地区提供服务。</p>
+    <a href="${MAIN_SITE_HOME}">返回首页</a>
+  </div>
+</body>
+</html>`;
 }
 
 /** 精简模式下的 404 页，和最简首页同一套暖纸色视觉 */
