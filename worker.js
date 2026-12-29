@@ -1716,12 +1716,26 @@ async function sendMail(env, to, subject, html) {
     });
     if (!r.ok) {
       const t = await r.text();
-      return { ok: false, message: '邮件发送失败', detail: t.slice(0, 200) };
+      // 失败原因写进日志（CF 控制台 / wrangler tail 可见），并把简短原因透传给前端，
+      // 否则「邮件发送失败」这种空泛提示没法排查（域名未验证、密钥失效看起来都一样）。
+      try { console.error('[mail]', r.status, t.slice(0, 300)); } catch { /* 忽略 */ }
+      return { ok: false, message: '邮件发送失败：' + resendReason(t), detail: t.slice(0, 200) };
     }
     return { ok: true };
   } catch (e) {
-    return { ok: false, message: '邮件发送异常', detail: String(e).slice(0, 200) };
+    const msg = String((e && e.message) || e).slice(0, 120);
+    try { console.error('[mail] exception', msg); } catch { /* 忽略 */ }
+    return { ok: false, message: '邮件发送异常：' + msg, detail: msg };
   }
+}
+
+/** 从 Resend 错误响应里提取人类可读的原因 */
+function resendReason(t) {
+  try {
+    const j = JSON.parse(t);
+    if (j && j.message) return String(j.message).slice(0, 120);
+  } catch { /* 非 JSON 就截原文 */ }
+  return t.slice(0, 120);
 }
 
 /* ========================== 路由处理 ========================== */
