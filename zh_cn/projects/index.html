@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<!--[if lt IE 11]><script src="/legacy-polyfill.js"></script><![endif]-->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>我的项目 · Summer 的个人站点</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  min-height:100vh;
+  background-color:#FAF9F5;
+  background-image:
+    radial-gradient(ellipse 55% 45% at 12% -5%,rgba(217,119,87,.10),transparent 70%),
+    radial-gradient(ellipse 45% 40% at 95% 105%,rgba(217,119,87,.06),transparent 70%);
+  color:#141413;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;
+  font-size:16px;line-height:1.65;
+  padding:56px 22px;
+}
+.page{max-width:720px;margin:0 auto}
+.back{display:inline-block;font-size:13px;color:#8A867C;text-decoration:none;margin-bottom:26px}
+.back:hover{color:#C15F3C}
+h1{
+  font-family:Georgia,"Times New Roman","Songti SC","Noto Serif SC","SimSun",serif;
+  font-weight:500;font-size:clamp(26px,4.6vw,38px);letter-spacing:-.4px;color:#141413;
+}
+.rule{width:44px;height:2px;background:#D97757;border-radius:2px;margin:22px 0 34px;opacity:.85}
+.grid{display:-webkit-flex;display:flex;-webkit-flex-wrap:wrap;flex-wrap:wrap;gap:16px}
+.card{
+  -webkit-box-flex:1;-webkit-flex:1 1 210px;flex:1 1 210px;min-width:200px;
+  display:block;background:rgba(255,254,251,.72);
+  border:1px solid #E6E2D7;border-radius:18px;padding:22px 20px 20px;
+  text-decoration:none;color:#141413;
+  box-shadow:0 1px 2px rgba(20,20,19,.03),0 10px 30px rgba(20,20,19,.035);
+}
+.card:hover{border-color:#D97757}
+.card h2{font-size:16px;font-weight:600;color:#141413;margin-bottom:6px}
+.card h2 span{color:#C15F3C;margin-right:8px;font-family:Georgia,"Times New Roman","Songti SC",serif}
+.card p{font-size:12.5px;color:#8A867C}
+.clock{
+  margin-top:30px;background:rgba(255,254,251,.72);
+  border:1px solid #E6E2D7;border-radius:18px;padding:24px;text-align:center;
+  box-shadow:0 1px 2px rgba(20,20,19,.03),0 10px 30px rgba(20,20,19,.035);
+}
+.clock .label{font-size:12px;letter-spacing:.18em;color:#8A867C;font-weight:600;margin-bottom:10px}
+.clock .t{
+  font-family:Georgia,"Times New Roman","Songti SC","SimSun",serif;
+  font-size:40px;font-weight:600;color:#C15F3C;font-variant-numeric:tabular-nums;line-height:1.15;
+}
+.clock .d{font-size:13px;color:#8A867C;margin-top:6px}
+.fade{animation:rise .7s ease both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+::selection{background:rgba(217,119,87,.22)}
+@media (max-width:560px){body{padding:40px 16px}.clock .t{font-size:32px}}
+@media (prefers-color-scheme:dark){
+  body{background-color:#1B1A19;color:#F0EEE6;
+    background-image:radial-gradient(ellipse 55% 45% at 12% -5%,rgba(217,119,87,.10),transparent 70%),
+    radial-gradient(ellipse 45% 40% at 95% 105%,rgba(217,119,87,.05),transparent 70%)}
+  h1{color:#F5F4EF}
+  .card,.clock{background:rgba(38,37,35,.72);border-color:#3A3834;box-shadow:0 1px 2px rgba(0,0,0,.2),0 10px 30px rgba(0,0,0,.18)}
+  .card h2{color:#F5F4EF}
+  .card h2 span{color:#E08A6C}
+  .card p,.clock .label,.clock .d{color:#9A958A}
+  .clock .t{color:#E08A6C}
+  .back{color:#9A958A}
+}
+</style>
+</head>
+<body>
+<div class="page">
+  <a class="back fade" href="/zh_cn/">&larr; 返回首页</a>
+  <h1 class="fade">我的项目</h1>
+  <div class="rule fade"></div>
+  <div class="grid">
+    <a class="card fade" href="/zh_cn/file/">
+      <h2><span>01</span>资源库</h2>
+      <p>习题库 · 小说 · 文件下载</p>
+    </a>
+    <a class="card fade" href="/zh_cn/chat/">
+      <h2><span>02</span>聊天室</h2>
+      <p>实时消息 · 仅限中国大陆以外地区</p>
+    </a>
+    <a class="card fade" href="/zh_cn/tickets/">
+      <h2><span>03</span>工单</h2>
+      <p>问题反馈与支持</p>
+    </a>
+  </div>
+  <div class="clock fade">
+    <div class="label">现在时间 · 北京时间</div>
+    <div class="t" id="bjTime">--:--:--</div>
+    <div class="d" id="bjDate">&mdash;</div>
+  </div>
+</div>
+<script>
+(function () {
+  function pad(n) { return n < 10 ? '0' + n : String(n); }
+  var week = ['日', '一', '二', '三', '四', '五', '六'];
+  function tick() {
+    var t = new Date(Date.now() + 8 * 3600 * 1000);
+    var a = document.getElementById('bjTime');
+    var b = document.getElementById('bjDate');
+    if (a) a.textContent = pad(t.getUTCHours()) + ':' + pad(t.getUTCMinutes()) + ':' + pad(t.getUTCSeconds());
+    if (b) b.textContent = t.getUTCFullYear() + ' 年 ' + (t.getUTCMonth() + 1) + ' 月 ' + t.getUTCDate() + ' 日 · 星期' + week[t.getUTCDay()];
+  }
+  tick();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>

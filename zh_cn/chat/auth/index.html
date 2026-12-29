@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="IE=edge">
+<!--[if lt IE 11]><script src="/legacy-polyfill.js"></script><![endif]-->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>进入聊天室 · Summer 的个人站点</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 20px;
+  background-color:#FAF9F5;
+  background-image:radial-gradient(ellipse 55% 45% at 12% -5%,rgba(217,119,87,.10),transparent 70%),
+    radial-gradient(ellipse 45% 40% at 95% 105%,rgba(217,119,87,.06),transparent 70%);
+  color:#141413;line-height:1.65;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;
+}
+.box{width:100%;max-width:400px}
+h1{font-family:Georgia,"Times New Roman","Songti SC","Noto Serif SC","SimSun",serif;
+  font-weight:500;font-size:26px;color:#141413;text-align:center}
+.sub{font-size:13px;color:#8A867C;text-align:center;margin:8px 0 22px}
+.card{background:rgba(255,254,251,.85);border:1px solid #E6E2D7;border-radius:18px;
+  padding:24px 22px;box-shadow:0 1px 2px rgba(20,20,19,.03),0 10px 30px rgba(20,20,19,.035)}
+.tabs{display:flex;gap:8px;margin-bottom:18px}
+.tabs button{flex:1;padding:9px 0;border-radius:999px;border:1px solid #E6E2D7;background:transparent;
+  color:#8A867C;font-size:14px;cursor:pointer;font-family:inherit}
+.tabs button.on{background:#D97757;border-color:#D97757;color:#FFFEFB}
+.f{margin-bottom:14px}
+.f label{display:block;font-size:12px;color:#8A867C;margin-bottom:5px;letter-spacing:.06em}
+.f input{width:100%;padding:11px 13px;border-radius:10px;border:1px solid #E6E2D7;
+  background:#FFFEFB;color:#141413;font-size:14px;font-family:inherit}
+.f input:focus{outline:none;border-color:#D97757}
+.go{width:100%;padding:12px 0;border:none;border-radius:999px;background:#D97757;color:#FFFEFB;
+  font-size:15px;font-weight:600;cursor:pointer;font-family:inherit;margin-top:4px}
+.go:active{background:#C15F3C}
+.go:disabled{opacity:.5;cursor:default}
+.msg{min-height:20px;font-size:13px;margin-top:12px;text-align:center}
+.msg.err{color:#B4442E}
+.msg.ok{color:#3D8361}
+.note{font-size:12px;color:#8A867C;margin-top:16px;text-align:center}
+.note a{color:#C15F3C;text-decoration:none}
+@media (prefers-color-scheme:dark){
+  body{background-color:#1B1A19;color:#F0EEE6}
+  h1{color:#F5F4EF}
+  .sub,.note,.f label{color:#9A958A}
+  .card{background:rgba(38,37,35,.85);border-color:#3A3834}
+  .tabs button{border-color:#3A3834;color:#9A958A}
+  .tabs button.on{background:#D97757;border-color:#D97757;color:#FFFEFB}
+  .f input{background:#262523;border-color:#3A3834;color:#F0EEE6}
+  .msg.err{color:#E08A6C}
+}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>进入聊天室</h1>
+  <p class="sub">聊天室使用独立的身份，登录后仅聊天室有效，不影响站点其他页面</p>
+  <div class="card">
+    <div class="tabs">
+      <button type="button" id="tabLogin" class="on">登录</button>
+      <button type="button" id="tabReg">注册</button>
+    </div>
+    <div class="f">
+      <label for="username">用户名（3-20 位，字母数字下划线连字符）</label>
+      <input id="username" maxlength="20" autocomplete="username">
+    </div>
+    <div class="f">
+      <label for="password">密码（至少 6 位）</label>
+      <input id="password" type="password" maxlength="128" autocomplete="current-password">
+    </div>
+    <button class="go" id="go" type="button">登录</button>
+    <div class="msg" id="msg"></div>
+  </div>
+  <p class="note">已是站点用户？站点账户请走 <a href="/zh_cn/login/">站点登录</a>，登录后同样可以进入聊天室。</p>
+  <p class="note"><a href="/zh_cn/chat/">&larr; 返回聊天室</a> · <a href="/zh_cn/">返回首页</a></p>
+</div>
+<script>
+(function () {
+  var mode = 'login';
+  var el = function (id) { return document.getElementById(id); };
+  function setMode(m) {
+    mode = m;
+    el('tabLogin').className = m === 'login' ? 'on' : '';
+    el('tabReg').className = m === 'reg' ? 'on' : '';
+    el('go').textContent = m === 'login' ? '登录' : '注册并进入';
+    el('password').setAttribute('autocomplete', m === 'login' ? 'current-password' : 'new-password');
+    setMsg('', '');
+  }
+  function setMsg(t, cls) {
+    var m = el('msg');
+    m.textContent = t;
+    m.className = cls ? ('msg ' + cls) : 'msg';
+  }
+  el('tabLogin').onclick = function () { setMode('login'); };
+  el('tabReg').onclick = function () { setMode('reg'); };
+  el('go').onclick = function () {
+    var btn = el('go');
+    var username = el('username').value;
+    var password = el('password').value;
+    if (!username || !password) { setMsg('请填写用户名和密码', 'err'); return; }
+    btn.disabled = true;
+    setMsg('提交中…', '');
+    fetch('/api/chat-auth/' + mode, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ username: username, password: password })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) {
+          setMsg(j.message || '成功，正在进入…', 'ok');
+          setTimeout(function () { location.href = '/zh_cn/chat/'; }, 600);
+        } else {
+          btn.disabled = false;
+          setMsg((j && j.message) || '操作失败', 'err');
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        setMsg('网络异常，请重试', 'err');
+      });
+  };
+  el('password').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') el('go').click();
+  });
+})();
+</script>
+</body>
+</html>

@@ -59,7 +59,7 @@ const MAIN_SITE_ASSETS = ['/legacy-polyfill.js', '/legacy.css', '/favicon.ico', 
  * 三语镜像同规则放行；聊天室另有大陆 IP 拦截（见 handleMainOnlyGate）。
  * status.js / android.css 是这些页面的公共依赖，一并放行。
  */
-const MAIN_SITE_OPEN_SECTIONS = ['file', 'chat', 'tickets', 'login'];
+const MAIN_SITE_OPEN_SECTIONS = ['file', 'chat', 'tickets', 'login', 'projects'];
 const MAIN_SITE_OPEN_LANGS = ['zh_cn', 'zh_tw', 'en_us'];
 const MAIN_SITE_OPEN_ASSETS = ['/status.js', '/android.css'];
 
@@ -2934,9 +2934,130 @@ async function listChat(env, limit = CHAT_PAGE_MAX) {
  * 旧版给游客派一个 guest-xxxx 的临时昵称，那套已经下线了。
  * 现在身份完全来自站内的 session（HttpOnly Cookie），客户端声明的一律不信。
  */
+/* ---------------- 聊天室专属登录（与站点账户完全分开） ----------------
+ * 需求：进聊天室要先登录/注册，但这个身份只在聊天室有效，
+ *       其他页面（控制台 / 工单 / 资源库）完全不认识它。
+ * 实现：独立的 KV 键 chatuser:<用户名> / chatsess:<token>，
+ *       Cookie 名 chat-auth，只有 /api/chat* 和聊天室页面会读它。
+ *       站点账户照旧走 session= 那一套，两边互不可见。
+ */
+const CHAT_AUTH_COOKIE = 'chat-auth';
+const CHAT_SESS_TTL = 30 * 24 * 3600;   // 会话 30 天（秒）
+const CHATAUTH_IP_PREFIX = 'chatrl:';   // 登录 IP 频次限制
+const CHATAUTH_IP_PER_MIN = 10;
+
+function chatAuthSetCookie(token) {
+  return CHAT_AUTH_COOKIE + '=' + token + '; Path=/; Max-Age=' + CHAT_SESS_TTL + '; SameSite=Lax';
+}
+function chatAuthClearCookie() {
+  return CHAT_AUTH_COOKIE + '=; Path=/; Max-Age=0; SameSite=Lax';
+}
+
+/** 读聊天室专属会话；有效返回身份对象（与 chatRequireLogin 的返回同构） */
+async function chatLocalIdentity(env, request) {
+  const token = readCookie(request.headers.get('Cookie'), CHAT_AUTH_COOKIE);
+  if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
+  const sess = await env.USERS.get('chatsess:' + token, 'json');
+  if (!sess || !sess.username) return null;
+  return {
+    who: 'c:' + sess.username,
+    name: sess.username,
+    account: sess.username,
+    isAdmin: false,
+    role: 'chat',
+    loggedIn: true,
+    device: '',
+  };
+}
+
+/** 简单 IP 频次闸：每分钟 CHATAUTH_IP_PER_MIN 次，防暴力试密码 */
+async function chatAuthRateLimit(env, ip) {
+  if (!ip) return null;
+  try {
+    const key = CHATAUTH_IP_PREFIX + ip + ':' + Math.floor(Date.now() / 60000);
+    const n = Number(await env.USERS.get(key)) || 0;
+    if (n >= CHATAUTH_IP_PER_MIN) return json({ ok: false, message: '尝试过于频繁，请稍后再试' }, 429);
+    await env.USERS.put(key, String(n + 1), { expirationTtl: 120 });
+  } catch {
+    /* KV 抖动不挡正常请求 */
+  }
+  return null;
+}
+
+async function chatAuthIssue(env, username) {
+  const token = randomHex(32);
+  await env.USERS.put('chatsess:' + token,
+    JSON.stringify({ username, at: Date.now() }),
+    { expirationTtl: CHAT_SESS_TTL });
+  return token;
+}
+
+/** POST /api/chat-auth/register {username, password} */
+async function handleChatAuthRegister(env, request, ip) {
+  const limited = await chatAuthRateLimit(env, ip);
+  if (limited) return limited;
+  const body = await readJson(request);
+  const username = String(body.username || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  if (!/^[a-z0-9_-]{3,20}$/.test(username)) {
+    return json({ ok: false, message: '用户名需 3-20 位，仅字母数字下划线连字符' }, 400);
+  }
+  if (password.length < 6) return json({ ok: false, message: '密码至少 6 位' }, 400);
+  if (password.length > 128) return json({ ok: false, message: '密码过长' }, 400);
+  // 与站点账户同名会造成误解，一并禁掉
+  if (reservedNames(env).has(username) || (await getUser(env, username))) {
+    return json({ ok: false, message: '该用户名不可用，请换一个' }, 400);
+  }
+  if (await env.USERS.get('chatuser:' + username, 'json')) {
+    return json({ ok: false, message: '该聊天室用户名已存在，请直接登录' }, 400);
+  }
+  const salt = randomHex(16);
+  const hash = await hashPassword(password, salt);
+  await env.USERS.put('chatuser:' + username,
+    JSON.stringify({ username, salt, hash, at: Date.now() }));
+  const token = await chatAuthIssue(env, username);
+  return json({ ok: true, username, message: '注册成功，欢迎来到聊天室' }, 200, {
+    'set-cookie': chatAuthSetCookie(token),
+  });
+}
+
+/** POST /api/chat-auth/login {username, password} */
+async function handleChatAuthLogin(env, request, ip) {
+  const limited = await chatAuthRateLimit(env, ip);
+  if (limited) return limited;
+  const body = await readJson(request);
+  const username = String(body.username || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  if (!username || !password) return json({ ok: false, message: '请输入用户名和密码' }, 400);
+  const user = await env.USERS.get('chatuser:' + username, 'json');
+  if (!user) return json({ ok: false, message: '用户名或密码错误' }, 401);
+  const hash = await hashPassword(password, user.salt);
+  if (!timingSafeEqual(hash, user.hash)) {
+    return json({ ok: false, message: '用户名或密码错误' }, 401);
+  }
+  const token = await chatAuthIssue(env, username);
+  return json({ ok: true, username, message: '登录成功' }, 200, {
+    'set-cookie': chatAuthSetCookie(token),
+  });
+}
+
+/** POST /api/chat-auth/logout */
+async function handleChatAuthLogout(env, request) {
+  const token = readCookie(request.headers.get('Cookie'), CHAT_AUTH_COOKIE);
+  if (token) {
+    try { await env.USERS.delete('chatsess:' + token); } catch { /* 忽略 */ }
+  }
+  return json({ ok: true, message: '已退出聊天室登录' }, 200, {
+    'set-cookie': chatAuthClearCookie(),
+  });
+}
+
 async function chatRequireLogin(env, request) {
   const session = await getSession(env, request);
   if (!session) {
+    // 站点账户没登录 → 看看是不是「仅聊天室」身份（chat-auth Cookie）
+    const chatWho = await chatLocalIdentity(env, request);
+    if (chatWho) return chatWho;
     return { error: json({ ok: false, needLogin: true, message: '请先登录后再进入聊天室' }, 401) };
   }
   const user = await sessionUser(env, session);
@@ -7248,6 +7369,16 @@ async function handleRequest(request, env) {
         }
         if (path === '/api/logout' && method === 'POST') {
           return await handleLogout(env, request);
+        }
+        // 聊天室专属登录（与站点账户分开，仅聊天室有效）
+        if (path === '/api/chat-auth/register' && method === 'POST') {
+          return await handleChatAuthRegister(env, request, ip);
+        }
+        if (path === '/api/chat-auth/login' && method === 'POST') {
+          return await handleChatAuthLogin(env, request, ip);
+        }
+        if (path === '/api/chat-auth/logout' && method === 'POST') {
+          return await handleChatAuthLogout(env, request);
         }
         if (path === '/api/me' && method === 'GET') {
           const s = await getSession(env, request);
