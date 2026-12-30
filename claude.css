@@ -90,28 +90,10 @@ html[data-theme="android"] .card,
   box-shadow: 0 1px 2px rgba(20, 20, 19, .03), 0 10px 30px rgba(20, 20, 19, .035) !important;
 }
 
-/* ---------- 顶部状态栏（#dsh-status-bar） ---------- */
-html[data-theme="android"] #dsh-status-bar,
+/* ---------- 顶部状态栏：取消（status.js 注入的 #dsh-status-bar 直接隐藏） ---------- */
 #dsh-status-bar {
-  background: rgba(250, 249, 245, .92) !important;
-  border-bottom: 1px solid #E6E2D7 !important;
-  color: #141413 !important;
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
+  display: none !important;
 }
-html[data-theme="android"] #dsh-status-bar .sb-btn,
-#dsh-status-bar .sb-btn {
-  color: #57534E !important;
-}
-html[data-theme="android"] #dsh-status-bar .sb-btn:hover,
-#dsh-status-bar .sb-btn:hover,
-html[data-theme="android"] #dsh-status-bar .sb-btn:active,
-#dsh-status-bar .sb-btn:active {
-  background: rgba(217, 119, 87, .12) !important;
-  color: #C15F3C !important;
-}
-html[data-theme="android"] #dsh-status-bar a.sb-text,
-#dsh-status-bar a.sb-text { color: #C15F3C !important; }
 
 /* ---------- 深色模式（跟随系统；旧主题没有深色，这里补齐） ---------- */
 @media (prefers-color-scheme: dark) {
@@ -170,15 +152,5 @@ html[data-theme="android"] #dsh-status-bar a.sb-text,
     border-color: #3A3834 !important;
     box-shadow: 0 1px 2px rgba(0, 0, 0, .2), 0 10px 30px rgba(0, 0, 0, .18) !important;
   }
-  html[data-theme="android"] #dsh-status-bar,
-  #dsh-status-bar {
-    background: rgba(27, 26, 25, .92) !important;
-    border-bottom-color: #3A3834 !important;
-    color: #F0EEE6 !important;
-  }
-  html[data-theme="android"] #dsh-status-bar .sb-btn,
-  #dsh-status-bar .sb-btn { color: #C9C5BA !important; }
-  html[data-theme="android"] #dsh-status-bar a.sb-text,
-  #dsh-status-bar a.sb-text { color: #E08A6C !important; }
   ::selection { background: rgba(224, 138, 108, .3); }
 }
