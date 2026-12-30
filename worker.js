@@ -2393,32 +2393,11 @@ async function handleDeleteConfirm(env, request) {
 }
 
 /**
- * 下载链接 —— 只有登录用户才能拿到。
+ * 下载链接 —— 免登录，任何人都能拿到。
  * 现在只有一份站内文件（《听潮》），直接从 KV 读取返回，不再有第三方网盘链接。
  */
 async function handleDownloads(env, request) {
-  const session = await getSession(env, request);
-  if (!session) {
-    return json({ ok: false, message: '请先登录后再下载', needLogin: true }, 401);
-  }
-
-  // 试用期已到的账户不能下载，必须联系管理员激活
-  const user = await sessionUser(env, session);
-  const status = accountStatus(user);
-  if (status.state === 'blocked') {
-    return json(
-      { ok: false, message: '账户试用期已到，请联系管理员以激活账户', blocked: true, needLogin: false, account: status },
-      403
-    );
-  }
-  // 被封禁的账户同样拿不到任何下载链接
-  if (status.state === 'banned') {
-    return json(
-      { ok: false, message: '该账户已被封禁，请联系管理员', banned: true, needLogin: false, account: status },
-      403
-    );
-  }
-
+  // 下载不再要求登录：任何人都能拿到下载入口
   const rec = await readNovelFile(env);
   return json({
     ok: true,
@@ -2430,7 +2409,6 @@ async function handleDownloads(env, request) {
       available: !!rec,
       url: '/api/novel/download',
     },
-    account: status,
   });
 }
 
@@ -2506,30 +2484,11 @@ async function handleAdminUploadNovel(env, request) {
 }
 
 /**
- * 站内文件下载 —— 必须登录，且被封禁 / 试用到期的账户拿不到。
+ * 站内文件下载 —— 免登录。
  * 文件从 KV 取出后由本 Worker 直接返回，不经过任何第三方网盘。
  */
 async function handleNovelDownload(env, request) {
-  const session = await getSession(env, request);
-  if (!session) {
-    return json({ ok: false, message: '请先登录后再下载', needLogin: true }, 401);
-  }
-
-  const user = await sessionUser(env, session);
-  const status = accountStatus(user);
-  if (status.state === 'blocked') {
-    return json(
-      { ok: false, message: '账户试用期已到，请联系管理员以激活账户', blocked: true, needLogin: false, account: status },
-      403
-    );
-  }
-  if (status.state === 'banned') {
-    return json(
-      { ok: false, message: '该账户已被封禁，请联系管理员', banned: true, needLogin: false, account: status },
-      403
-    );
-  }
-
+  // 下载不再要求登录：直接返回文件
   const rec = await readNovelFile(env);
   if (!rec) {
     return json({ ok: false, message: '文件尚未上传，请联系管理员' }, 404);
@@ -7755,7 +7714,7 @@ async function handleRequest(request, env) {
         if (path === '/api/downloads' && method === 'GET') {
           return await handleDownloads(env, request);
         }
-        // 站内文件直接下载（仍需登录）
+        // 站内文件直接下载（免登录）
         if (path === '/api/novel/download' && method === 'GET') {
           return await handleNovelDownload(env, request);
         }

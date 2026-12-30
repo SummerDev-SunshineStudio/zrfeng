@@ -310,7 +310,7 @@
     <div>© 2026 zrfeng.top — All Rights Reserved</div>
   </div>
 
-  <!-- 下载弹窗：站内直接下载（服务端校验登录，源码里没有任何下载地址） -->
+  <!-- 下载弹窗：站内直接下载（免登录，源码里没有任何下载地址） -->
   <div class="mask" id="mask">
     <div class="modal">
       <div class="head">下载《听潮》</div>
@@ -360,7 +360,7 @@
     listEl.innerHTML =
       '<div class="file-card">' +
         '<div class="fc-name">📖 ' + esc(file.name || '《听潮》') + '</div>' +
-        '<div class="fc-meta">' + (file.size ? fmtSize(file.size) + ' · ' : '') + '需要登录 · 站内直接下载</div>' +
+        '<div class="fc-meta">' + (file.size ? fmtSize(file.size) + ' · ' : '') + '免登录 · 站内直接下载</div>' +
         '<a class="fc-btn" href="' + SITE + '/api/novel/download" rel="noopener">直接下载</a>' +
       '</div>';
   }
