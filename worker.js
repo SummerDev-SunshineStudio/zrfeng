@@ -59,7 +59,7 @@ const MAIN_SITE_ASSETS = ['/legacy-polyfill.js', '/legacy.css', '/favicon.ico', 
  * 三语镜像同规则放行；聊天室另有大陆 IP 拦截（见 handleMainOnlyGate）。
  * status.js / android.css 是这些页面的公共依赖，一并放行。
  */
-const MAIN_SITE_OPEN_SECTIONS = ['file', 'chat', 'tickets', 'login', 'projects'];
+const MAIN_SITE_OPEN_SECTIONS = ['file', 'login', 'projects', 'contact'];
 const MAIN_SITE_OPEN_LANGS = ['zh_cn', 'zh_tw', 'en_us'];
 const MAIN_SITE_OPEN_ASSETS = ['/status.js', '/android.css', '/claude.css'];
 
@@ -2397,7 +2397,11 @@ async function handleDeleteConfirm(env, request) {
  * 现在只有一份站内文件（《听潮》），直接从 KV 读取返回，不再有第三方网盘链接。
  */
 async function handleDownloads(env, request) {
-  // 下载不再要求登录：任何人都能拿到下载入口
+  // 下载不再要求登录，但被封禁的 IP 拿不到下载入口
+  const ip0 = request.headers.get('CF-Connecting-IP') || '';
+  if (await isIpBanned(env, ip0)) {
+    return json({ ok: false, message: '该 IP 已被封禁，无法下载', ipBanned: true }, 403);
+  }
   const rec = await readNovelFile(env);
   return json({
     ok: true,
@@ -2483,15 +2487,166 @@ async function handleAdminUploadNovel(env, request) {
   return json({ ok: true, message: '已更新站内文件：' + name, file: { name, type, size } });
 }
 
+/* ---------------- 下载限额（按 IP） ----------------
+ * 三层限额：5 小时 200 个 / 每周 800 个 / 每月 1500 个。
+ * 所有周期的起点都是 2027-01-01 00:00（北京时间）：5 小时与每周按该时刻
+ * 等宽切分，每月按自然月（北京时间）对齐；在那之前不计数、不限量。
+ * 计数器存 KV（键带窗口序号，TTL 设为窗口剩余时间），窗口一过自动失效。
+ */
+const DL_EPOCH = Date.parse('2027-01-01T00:00:00+08:00');
+const DL_LIMIT_H5 = 200;
+const DL_LIMIT_WEEK = 800;
+const DL_LIMIT_MONTH = 1500;
+const DL_H5_MS = 5 * 3600 * 1000;
+const DL_WEEK_MS = 7 * 24 * 3600 * 1000;
+const DL_KEY_PREFIX = 'dlcnt:';
+
+/** 计算某个时刻所属的三个窗口（序号、结束时刻）。早于起算点返回 started=false */
+function dlWindows(now) {
+  if (now < DL_EPOCH) return { started: false };
+  const h5Idx = Math.floor((now - DL_EPOCH) / DL_H5_MS);
+  const weekIdx = Math.floor((now - DL_EPOCH) / DL_WEEK_MS);
+  // 自然月（北京时间）：从 2027-01 起数月序号
+  const bj = new Date(now + 8 * 3600 * 1000);
+  const y = bj.getUTCFullYear();
+  const m = bj.getUTCMonth();
+  const monthIdx = (y - 2027) * 12 + m;
+  const monthEndBj = Date.UTC(y, m + 1, 1, 0, 0, 0); // 下月 1 日 00:00（此值本质是 UTC，需减 8h 转回真实时刻）
+  return {
+    started: true,
+    h5: { idx: h5Idx, end: DL_EPOCH + (h5Idx + 1) * DL_H5_MS },
+    week: { idx: weekIdx, end: DL_EPOCH + (weekIdx + 1) * DL_WEEK_MS },
+    month: { idx: monthIdx, end: monthEndBj - 8 * 3600 * 1000 },
+  };
+}
+
+function dlKey(ip, kind, idx) {
+  return DL_KEY_PREFIX + kind + ':' + ip + ':' + idx;
+}
+
+/** 读当前三层限额的使用情况 */
+async function dlUsage(env, ip, now) {
+  now = now || Date.now();
+  const w = dlWindows(now);
+  if (!w.started) {
+    return { started: false, ip };
+  }
+  const h5Used = Number(await env.USERS.get(dlKey(ip, 'h5', w.h5.idx))) || 0;
+  const weekUsed = Number(await env.USERS.get(dlKey(ip, 'week', w.week.idx))) || 0;
+  const monthUsed = Number(await env.USERS.get(dlKey(ip, 'month', w.month.idx))) || 0;
+  return {
+    started: true,
+    ip,
+    h5: { used: h5Used, limit: DL_LIMIT_H5, resetAt: w.h5.end },
+    week: { used: weekUsed, limit: DL_LIMIT_WEEK, resetAt: w.week.end },
+    month: { used: monthUsed, limit: DL_LIMIT_MONTH, resetAt: w.month.end },
+  };
+}
+
+/** 下载前检查 + 计数。超限返回 { ok:false, which, usage } */
+async function dlCheckAndCount(env, ip, now) {
+  now = now || Date.now();
+  const w = dlWindows(now);
+  if (!w.started || !ip) return { ok: true };
+  const usage = await dlUsage(env, ip, now);
+  if (usage.h5.used >= DL_LIMIT_H5) return { ok: false, which: 'h5', usage };
+  if (usage.week.used >= DL_LIMIT_WEEK) return { ok: false, which: 'week', usage };
+  if (usage.month.used >= DL_LIMIT_MONTH) return { ok: false, which: 'month', usage };
+  // 计数 +1，TTL 设为各窗口剩余秒数（到点自动清掉）
+  const items = [
+    [dlKey(ip, 'h5', w.h5.idx), usage.h5.used + 1, w.h5.end],
+    [dlKey(ip, 'week', w.week.idx), usage.week.used + 1, w.week.end],
+    [dlKey(ip, 'month', w.month.idx), usage.month.used + 1, w.month.end],
+  ];
+  for (const [key, val, end] of items) {
+    const ttl = Math.max(60, Math.ceil((end - now) / 1000));
+    try { await env.USERS.put(key, String(val), { expirationTtl: ttl }); } catch { /* KV 抖动不拦下载 */ }
+  }
+  return { ok: true };
+}
+
+/** GET /api/file-ip：当前 IP + 三层下载限额用量（详情弹窗的数据源） */
+async function handleFileIp(env, request) {
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  const usage = await dlUsage(env, ip);
+  const serverTime = Date.now();
+  return json(Object.assign({ ok: true }, usage, {
+    epoch: DL_EPOCH,
+    serverTime,
+    clockToken: await makeClockToken(env, ip, serverTime),
+    clockLimitMs: CLOCK_SKEW_LIMIT_MS,
+    banned: await isIpBanned(env, ip),
+  }));
+}
+
+/* ---------------- 设备时钟校验 + IP 封禁 ----------------
+ * 设备本地时间与服务端相差超过 15 分钟 → 禁止下载，并把该 IP 封禁（KV ipban:<ip>）。
+ * 流程：页面先取 /api/file-ip（带 serverTime + 一次性令牌 token）→ 本地比对；
+ * 偏移超限就带着令牌与本地时间回传 /api/report-clock-skew，服务端复核后封禁。
+ * 令牌 = HMAC(SESSION_SECRET, 'clock:'+ip+':'+serverTime)，10 分钟内有效且绑定 IP。
+ */
+const CLOCK_SKEW_LIMIT_MS = 15 * 60 * 1000;
+const CLOCK_TOKEN_TTL_MS = 10 * 60 * 1000;
+
+async function isIpBanned(env, ip) {
+  if (!ip) return false;
+  try { return (await env.USERS.get('ipban:' + ip)) === '1'; } catch { return false; }
+}
+
+async function makeClockToken(env, ip, serverTime) {
+  return hmac(env.SESSION_SECRET, 'clock:' + ip + ':' + serverTime);
+}
+
+async function verifyClockToken(env, ip, token, serverTime) {
+  if (!ip || !token || !serverTime) return false;
+  if (Math.abs(Date.now() - Number(serverTime)) > CLOCK_TOKEN_TTL_MS) return false;
+  const expect = await makeClockToken(env, ip, Number(serverTime));
+  return token === expect;
+}
+
+/** POST /api/report-clock-skew {token, serverTime, localTime} */
+async function handleReportClockSkew(env, request) {
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  const body = await readJson(request);
+  const token = String(body.token || '');
+  const serverTime = Number(body.serverTime) || 0;
+  const localTime = Number(body.localTime) || 0;
+  if (!(await verifyClockToken(env, ip, token, serverTime))) {
+    return json({ ok: false, message: '校验令牌无效或已过期' }, 400);
+  }
+  const skew = Math.abs(localTime - serverTime);
+  if (skew <= CLOCK_SKEW_LIMIT_MS) {
+    return json({ ok: true, banned: false, message: '时间偏差正常' });
+  }
+  try { await env.USERS.put('ipban:' + ip, '1'); } catch { /* 忽略 */ }
+  return json({ ok: true, banned: true, skewMs: skew, message: '设备时间偏差过大，该 IP 已被封禁' });
+}
+
 /**
  * 站内文件下载 —— 免登录。
  * 文件从 KV 取出后由本 Worker 直接返回，不经过任何第三方网盘。
  */
 async function handleNovelDownload(env, request) {
-  // 下载不再要求登录：直接返回文件
+  // 下载不再要求登录：直接返回文件（受每 IP 三层限额约束；被封禁的 IP 拒绝）
+  const ipBan0 = request.headers.get('CF-Connecting-IP') || '';
+  if (await isIpBanned(env, ipBan0)) {
+    return json({ ok: false, message: '该 IP 已被封禁，无法下载', ipBanned: true }, 403);
+  }
   const rec = await readNovelFile(env);
   if (!rec) {
     return json({ ok: false, message: '文件尚未上传，请联系管理员' }, 404);
+  }
+
+  // 按 IP 的三层下载限额（5 小时 / 周 / 月，自 2027-01-01 00:00 起算）
+  const ip = request.headers.get('CF-Connecting-IP') || '';
+  const dl = await dlCheckAndCount(env, ip);
+  if (!dl.ok) {
+    const names = { h5: '5 小时', week: '周', month: '月' };
+    return json(
+      { ok: false, message: '下载限额已用完（' + names[dl.which] + '限额），请等待周期重置后再试', limit: dl.which, usage: dl.usage },
+      429,
+      { 'retry-after': '300' }
+    );
   }
 
   // base64 → 字节
@@ -7717,6 +7872,14 @@ async function handleRequest(request, env) {
         // 站内文件直接下载（免登录）
         if (path === '/api/novel/download' && method === 'GET') {
           return await handleNovelDownload(env, request);
+        }
+        // 资源库右上角：当前 IP + 下载限额详情
+        if (path === '/api/file-ip' && method === 'GET') {
+          return await handleFileIp(env, request);
+        }
+        // 设备时钟偏移上报（超 15 分钟即封 IP）
+        if (path === '/api/report-clock-skew' && method === 'POST') {
+          return await handleReportClockSkew(env, request);
         }
         if (path === '/api/admin/novel' && method === 'POST') {
           return await handleAdminUploadNovel(env, request);

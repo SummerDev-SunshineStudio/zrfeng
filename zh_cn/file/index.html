@@ -171,6 +171,93 @@
     body { padding-top: 56px; }
     h1 { font-size: 28px; }
   }
+  /* ===== 右上角 IP 角标 + 限额详情弹窗 ===== */
+  .ip-pill {
+    position: fixed; top: 16px; right: 16px; z-index: 60;
+    padding: 8px 16px; border-radius: 999px;
+    background: rgba(250, 249, 245, .9); border: 1px solid #E6E2D7;
+    color: #141413; font-size: 13px; cursor: pointer;
+    font-family: inherit; line-height: 1.4;
+    box-shadow: 0 1px 2px rgba(20,20,19,.05);
+    -webkit-user-select: none; user-select: none;
+  }
+  .ip-pill b { color: #C15F3C; font-weight: 600; }
+  .ip-mask {
+    position: fixed; inset: 0; z-index: 70;
+    background: rgba(20, 20, 19, .5);
+    display: none; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .ip-mask.open { display: flex; }
+  .ip-dlg {
+    width: 100%; max-width: 420px;
+    background: #FAF9F5; border: 1px solid #E6E2D7; border-radius: 18px;
+    padding: 22px 20px 18px; color: #141413;
+    box-shadow: 0 18px 50px rgba(20,20,19,.25);
+  }
+  .ip-dlg h2 {
+    font-family: Georgia, "Times New Roman", "Songti SC", serif;
+    font-size: 17px; font-weight: 500; color: #141413; margin-bottom: 4px;
+  }
+  .ip-dlg .ip-val { font-size: 14px; color: #C15F3C; font-weight: 600; margin-bottom: 14px; word-break: break-all; }
+  .q-block { margin-bottom: 16px; }
+  .q-head { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 5px; }
+  .q-head .qn { color: #141413; font-weight: 600; }
+  .q-head .qv { color: #57534E; }
+  .q-bar {
+    height: 8px; border-radius: 999px; background: #EDEAE0; overflow: hidden;
+    border: 1px solid #E6E2D7;
+  }
+  .q-fill {
+    display: block; height: 100%; width: 0;
+    background: #D97757; border-radius: 999px;
+    transition: width .4s ease;
+  }
+  .q-fill.full { background: #B4442E; }
+  .q-reset { font-size: 11.5px; color: #8A867C; margin-top: 4px; }
+  .ip-note { font-size: 11.5px; color: #8A867C; margin-top: 6px; line-height: 1.7; }
+  .ip-close {
+    display: inline-block; margin-top: 14px; padding: 9px 22px;
+    border-radius: 999px; background: #D97757; color: #FFFEFB;
+    font-size: 13px; text-decoration: none; cursor: pointer; border: none; font-family: inherit;
+  }
+  @media (max-width: 520px) { .ip-pill { top: 10px; right: 10px; } }
+  /* ===== 时钟异常 / IP 封禁遮罩 ===== */
+  .clk-mask {
+    position: fixed; inset: 0; z-index: 90;
+    background: rgba(20, 20, 19, .72);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+  }
+  .clk-mask.open { display: flex; }
+  .clk-box {
+    width: 100%; max-width: 400px; text-align: center;
+    background: #FAF9F5; border: 1px solid #E6E2D7; border-radius: 18px;
+    padding: 26px 22px; color: #141413;
+    box-shadow: 0 18px 50px rgba(20,20,19,.3);
+  }
+  .clk-box .code { font-family: Georgia, "Times New Roman", "Songti SC", serif;
+    font-size: 44px; font-weight: 500; color: #B4442E; }
+  .clk-box h2 { font-family: Georgia, "Times New Roman", "Songti SC", serif;
+    font-size: 17px; font-weight: 500; color: #141413; margin: 14px 0 8px; }
+  .clk-box p { font-size: 13px; color: #57534E; line-height: 1.8; }
+  @media (prefers-color-scheme: dark) {
+    .clk-box { background: #262523; border-color: #3A3834; color: #F0EEE6; }
+    .clk-box h2 { color: #F5F4EF; }
+    .clk-box p { color: #C9C5BA; }
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .ip-pill { background: rgba(38, 37, 35, .9); border-color: #3A3834; color: #F0EEE6; }
+    .ip-dlg { background: #262523; border-color: #3A3834; color: #F0EEE6; }
+    .ip-dlg h2 { color: #F5F4EF; }
+    .q-head .qn { color: #F0EEE6; }
+    .q-head .qv { color: #C9C5BA; }
+    .q-bar { background: #2E2C29; border-color: #3A3834; }
+    .q-fill { background: #E08A6C; }
+    .q-fill.full { background: #E07B6C; }
+    .q-reset, .ip-note { color: #9A958A; }
+    .ip-close { background: #D97757; color: #FFFEFB; }
+  }
 </style>
 <link rel="stylesheet" href="/android.css">
 <!--[if lt IE 10]><link rel="stylesheet" href="/legacy.css"><![endif]-->
@@ -197,7 +284,7 @@
     </div>
 
     <div class="back">
-      <a href="/zh_cn/guide">← 返回导航站</a>
+      <a href="/zh_cn/">← 返回首页</a>
     </div>
   </div>
 
@@ -208,5 +295,134 @@
     </div>
   </div>
   <script src="/status.js" defer></script>
+  <!-- 右上角：当前 IP（点击看下载限额详情） -->
+  <button class="ip-pill" id="ipPill" type="button">IP <b id="ipBrief">…</b></button>
+
+  <div class="ip-mask" id="ipMask">
+    <div class="ip-dlg">
+      <h2>下载限额详情</h2>
+      <div class="ip-val" id="dlgIp">—</div>
+
+      <div class="q-block">
+        <div class="q-head"><span class="qn">5 小时限额</span><span class="qv" id="qH5">—</span></div>
+        <div class="q-bar"><span class="q-fill" id="fH5"></span></div>
+        <div class="q-reset" id="rH5">下次重置：—</div>
+      </div>
+
+      <div class="q-block">
+        <div class="q-head"><span class="qn">周限额</span><span class="qv" id="qWk">—</span></div>
+        <div class="q-bar"><span class="q-fill" id="fWk"></span></div>
+        <div class="q-reset" id="rWk">下次重置：—</div>
+      </div>
+
+      <div class="q-block">
+        <div class="q-head"><span class="qn">月限额</span><span class="qv" id="qMo">—</span></div>
+        <div class="q-bar"><span class="q-fill" id="fMo"></span></div>
+        <div class="q-reset" id="rMo">下次重置：—</div>
+      </div>
+
+      <p class="ip-note">限额按 IP 计数：5 小时 200 个 · 每周 800 个 · 每月 1500 个。<br>所有周期自 2027 年 1 月 1 日 00:00（北京时间）起算。</p>
+      <button class="ip-close" id="ipClose" type="button">关闭</button>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    function el(id) { return document.getElementById(id); }
+    function pad(n) { return n < 10 ? '0' + n : '' + n; }
+    /* 时间统一按北京时间显示 */
+    function fmt(t) {
+      if (!t) return '—';
+      var d = new Date(t + 8 * 3600 * 1000);
+      return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()) +
+        ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + '（北京时间）';
+    }
+    function setQuota(prefix, q) {
+      if (!q) return;
+      var used = q.used || 0, limit = q.limit || 1;
+      el(prefix + 'q').textContent = used + ' / ' + limit + ' 个';
+      var pct = Math.min(100, Math.round(used * 100 / limit));
+      var f = el(prefix + 'f');
+      f.style.width = pct + '%';
+      if (pct >= 100) f.className = 'q-fill full';
+      el(prefix + 'r').textContent = '下次重置：' + fmt(q.resetAt);
+    }
+    var loaded = false;
+    function load() {
+      if (loaded) return;
+      loaded = true;
+      fetch('/api/file-ip', { credentials: 'same-origin' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j || !j.ok) return;
+          el('ipBrief').textContent = j.ip || '未知';
+          el('dlgIp').textContent = '当前 IP：' + (j.ip || '未知');
+          if (!j.started) {
+            setQuota('H5', { used: 0, limit: 200, resetAt: j.epoch });
+            setQuota('Wk', { used: 0, limit: 800, resetAt: j.epoch });
+            setQuota('Mo', { used: 0, limit: 1500, resetAt: j.epoch });
+            el('rH5').textContent = '计量自 ' + fmt(j.epoch) + ' 开始';
+            el('rWk').textContent = '计量自 ' + fmt(j.epoch) + ' 开始';
+            el('rMo').textContent = '计量自 ' + fmt(j.epoch) + ' 开始';
+            return;
+          }
+          setQuota('H5', j.h5);
+          setQuota('Wk', j.week);
+          setQuota('Mo', j.month);
+        })
+        .catch(function () { el('ipBrief').textContent = '未知'; });
+    }
+    var mask = el('ipMask');
+    el('ipPill').onclick = function () { mask.className = 'ip-mask open'; load(); };
+    el('ipClose').onclick = function () { mask.className = 'ip-mask'; };
+    mask.onclick = function (e) { if (e.target === mask) mask.className = 'ip-mask'; };
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') mask.className = 'ip-mask';
+    });
+  })();
+  </script>
+  <div class="clk-mask" id="clkMask">
+    <div class="clk-box">
+      <div class="code" id="clkCode">403</div>
+      <h2 id="clkTitle">下载已被禁止</h2>
+      <p id="clkText">—</p>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    function el(id) { return document.getElementById(id); }
+    function block(code, title, text) {
+      el('clkCode').textContent = code;
+      el('clkTitle').textContent = title;
+      el('clkText').textContent = text;
+      el('clkMask').className = 'clk-mask open';
+    }
+    /* 时钟校验：设备本地时间与服务端相差超过 15 分钟 → 上报并封禁 IP，禁止下载 */
+    fetch('/api/file-ip', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) return;
+        if (j.banned) {
+          block('403', '该 IP 已被封禁', '检测到设备时间异常，当前 IP 已被禁止下载。请校正设备时间后联系管理员。');
+          return;
+        }
+        if (!j.serverTime || !j.clockToken) return;
+        var skew = Date.now() - j.serverTime;
+        if (Math.abs(skew) > (j.clockLimitMs || 15 * 60 * 1000)) {
+          fetch('/api/report-clock-skew', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ token: j.clockToken, serverTime: j.serverTime, localTime: Date.now() })
+          }).then(function (r) { return r.json(); }).catch(function () { return null; });
+          var mins = Math.round(Math.abs(skew) / 60000);
+          block('403', '设备时间异常',
+            '你的设备本地时间与服务器相差约 ' + mins + ' 分钟（超过 15 分钟），' +
+            '下载功能已被禁止，且当前 IP 已被封禁。请校正设备时间后联系管理员。');
+        }
+      })
+      .catch(function () { /* 检测失败不拦 */ });
+  })();
+  </script>
 </body>
 </html>
