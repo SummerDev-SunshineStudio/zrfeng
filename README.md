@@ -23,11 +23,11 @@
 | 页面 | 地址 | 说明 |
 |------|------|------|
 | 🏠 极简首页 | [/zh_cn/](https://www.zrfeng.top/zh_cn/) | 欢迎语 · 网站运行时间 · 访问人数 |
-| 🗂️ 我的项目 | [/zh_cn/projects/](https://www.zrfeng.top/zh_cn/projects/) | 资源库 / 聊天室 / 工单 入口 + 北京时间 |
-| 📚 资源库 | [/zh_cn/file/](https://www.zrfeng.top/zh_cn/file/) | 习题库（5 科目 164 份）· 小说 · 文件 |
-| 💬 聊天室 | [/zh_cn/chat/](https://www.zrfeng.top/zh_cn/chat/) | Durable Objects 实时聊天，**中国大陆 403 拦截** |
-| 🔑 聊天室登录 | [/zh_cn/chat/auth/](https://www.zrfeng.top/zh_cn/chat/auth/) | 聊天室专属注册 / 登录（无需邮箱） |
-| 🎫 工单 | [/zh_cn/tickets/](https://www.zrfeng.top/zh_cn/tickets/) | 问题反馈与支持 |
+| 🗂️ 我的项目 | [/zh_cn/projects/](https://www.zrfeng.top/zh_cn/projects/) | 资源库 / 联系我 入口 + 北京时间（聊天室、工单已下架） |
+| 📚 资源库 | [/zh_cn/file/](https://www.zrfeng.top/zh_cn/file/) | 习题库（5 科目 164 份）· 小说 · 文件；右上角显示当前 IP，点开是下载限额详情 |
+
+> 下载限额（按 IP）：5 小时 200 个 / 每周 800 个 / 每月 1500 个，周期自 2027-01-01 00:00（北京时间）起算；设备本地时间与服务端相差超 15 分钟会禁止下载并封禁 IP。
+| ✉️ 联系我 | [/zh_cn/contact/](https://www.zrfeng.top/zh_cn/contact/) | 首页右上角可直达 |
 | 🔐 站点登录 | [/zh_cn/login/](https://www.zrfeng.top/zh_cn/login/) | 站点账户业务已停机（按钮弹「发送失败，业务停机」） |
 
 其余旧页面（通知 / 导航 / 控制台 / 习题直链等）在仓库里保留原文件，但被 404 闸门挡住；
